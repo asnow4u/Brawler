@@ -4,7 +4,7 @@ using UnityEngine;
 /// Input surface of the enemy. Handlers on the prefab read these interfaces the same way they read
 /// the player's; which handlers are present decides what the enemy can actually do.
 /// </summary>
-internal abstract partial class Enemy : IInputBuffer, IMovementInput, IAttackInput, IEquipmentInput
+internal abstract partial class Enemy : IInputBuffer, IMovementInput, IAttackInput, IEquipmentInput, IMovementInputEditor, IAttackInputEditor, IDebugInputOverride
 {
     [Header("Input Buffer")]
     [Tooltip("How long a press stays live in the buffer, in seconds.")]
@@ -14,6 +14,8 @@ internal abstract partial class Enemy : IInputBuffer, IMovementInput, IAttackInp
 
     private Vector2 movement;
     private float jumpInfluence;
+
+    private bool debugInputActive;
 
     //NOTE: Fast fall and short hop are not supported.
 
@@ -64,6 +66,50 @@ internal abstract partial class Enemy : IInputBuffer, IMovementInput, IAttackInp
     protected void PressSwapWeapon()
     {
         inputBuffer.Buffer(BufferedInput.SwapWeapon);
+    }
+
+    #endregion
+
+
+    #region Debug
+
+    /// <summary>While true the brain is paused and only debug input drives the enemy. Changing it releases all input.</summary>
+    public bool DebugInputActive
+    {
+        get => debugInputActive;
+        set
+        {
+            if (debugInputActive == value)
+                return;
+
+            debugInputActive = value;
+            SetMovement(Vector2.zero);
+            ReleaseJump();
+        }
+    }
+
+    public void DebugMovementInput(Vector2 movementInput)
+    {
+        SetMovement(movementInput);
+    }
+
+    /// <summary>Presses jump when the input rises above zero and releases it when it returns to zero.</summary>
+    public void DebugJumpInput(float jumpInput)
+    {
+        bool held = jumpInput > 0f;
+
+        if (held == IsJumpHeld)
+            return;
+
+        if (held)
+            PressJump();
+        else
+            ReleaseJump();
+    }
+
+    public void DebugAttackInput(Vector2 direction)
+    {
+        PressAttack(direction);
     }
 
     #endregion

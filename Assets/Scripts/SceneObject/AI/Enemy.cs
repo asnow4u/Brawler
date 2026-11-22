@@ -111,9 +111,12 @@ internal abstract partial class Enemy : SceneObject
         Think();
     }
 
-    /// <summary>Runs the behavior, then applies the navigation intent to movement input.</summary>
+    /// <summary>Runs the behavior, then applies the navigation intent to movement input. Skipped while debug input is active.</summary>
     protected virtual void Think()
     {
+        if (DebugInputActive)
+            return;
+
         if (debugTarget != null && CanNavigate)
         {
             navAgent.SetDestination(debugTarget.position);
