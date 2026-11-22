@@ -234,17 +234,14 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             float centerToPositionOffset = transform.position.y - sceneObject.Bounds.center.y;
             ledgeClimbStartPosition.y = ledgeTopY + centerToPositionOffset;
 
-            // Root (transform) heights, not the fitted collider's bottom: when the climb starts airborne (jump, wall run)
-            // the collider is sized to lifted paws, which made footOffset negative and stood the wolf below the top.
-            float footOffset = 0f;
             ledgeClimbPullUpPosition = ledgeClimbStartPosition;
-            ledgeClimbPullUpPosition.y = ledgeTopY + footOffset + 0.05f;
+            ledgeClimbPullUpPosition.y = ledgeTopY + 0.05f;
 
             ledgeClimbStandPosition = ledgeClimbPullUpPosition;
             ledgeClimbStandPosition.x += dirX * (sceneObject.Bounds.extents.x + 0.5f);
             // Stand flush on the ledge top: the 0.05 clearance is only for the forward slide (it eases out over the
             // second half). Ending 0.05 up left the wolf airborne for a few frames (air idle) after the climb.
-            ledgeClimbStandPosition.y = ledgeTopY + footOffset;
+            ledgeClimbStandPosition.y = ledgeTopY;
         }
 
         return canClimb;
@@ -781,10 +778,6 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             transform.position = ledgeClimbStandPosition;
             rb.linearVelocity = new Vector3(storedLedgeClimbXVelocity, 0, 0);
             isLedgeClimbing = false;
-            // The fitted collider is unlocked through the climb (airborne) and sized to the pose's paws; the climb's
-            // last pose has the paws in the air (run reach), so lock its bottom to the Root, which now stands flush on
-            // the ledge top: the ground probe hits right away instead of the wolf dropping onto its paws and bobbing back up.
-            sceneObject.SetColliderGroundLock(true);
             // Hand straight to the grounded state (no idle / air idle in between): run on if input is held.
             SetCurrentMoveState(groundedMovementAllowed ? MovementState.GroundMove : MovementState.Null);
             return;

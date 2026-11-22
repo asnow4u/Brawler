@@ -10,9 +10,6 @@ internal class Weapon : Item, IWeapon
     [SerializeField] private Transform gripPoint;
     public Transform GripPoint => gripPoint;
 
-    [SerializeField] private ParticleSystem attackEffect;
-    public ParticleSystem AttackEffect => attackEffect;
-
     [Header("Enhancements")]
     [SerializeField] private List<EnhancementData> enhancements = new List<EnhancementData>();
     public IReadOnlyList<EnhancementData> Enhancements => enhancements;

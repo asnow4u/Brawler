@@ -22,7 +22,7 @@ MonoBehaviour:
   AerialMaxFallVelocity: 25
   GravityRaising: 30
   GravityFalling: 30
-  GravityHitStunTravel: 24.5
-  GravityHitStunRecovery: 11
+  GravityHitStunTravel: 110
+  GravityHitStunRecovery: 55
   AnimationCollection: {fileID: 11400000, guid: fc18d4ce724504645b93ed118a48318e, type: 2}
   MovementCollection: {fileID: 11400000, guid: f34f52c81ef873545a5d969dbe89ead6, type: 2}

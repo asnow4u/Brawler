@@ -17,7 +17,6 @@ public interface IWeapon : IItem
 {
     public WeaponData WeaponData { get; }
     public Transform GripPoint { get; }
-    public ParticleSystem AttackEffect { get; }
 
     public IReadOnlyList<EnhancementData> Enhancements { get; }
     public event Action EnhancementsChangedEvent;

@@ -48,7 +48,6 @@ public class ActionStateHandler : MonoBehaviour, IActionState
         bool surfaceCollision = sceneObject.TryDetectCollision(Direction.Down, 0.01f, LayerMask.GetMask("Environment"), out _);
 
         groundedState = surfaceCollision ? GroundedState.Grounded : GroundedState.Airborn;
-        sceneObject.SetColliderGroundLock(surfaceCollision);
 
         if (groundedState != curGroundedState)
         {

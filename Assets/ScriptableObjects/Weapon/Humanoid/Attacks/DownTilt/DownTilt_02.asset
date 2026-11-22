@@ -16,7 +16,7 @@ MonoBehaviour:
   AnimationData:
     Animation: {fileID: 7400000, guid: 898aa992f03ce4146b1a03dae3624d39, type: 2}
     AnimationSpeed: 1.5
-  BaseForce: 900
+  BaseForce: 1710
   Influence: 0
   Damage: 4
   LaunchAngle: 80

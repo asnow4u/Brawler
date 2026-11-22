@@ -211,7 +211,7 @@ Rigidbody:
   m_IsKinematic: 0
   m_Interpolate: 0
   m_Constraints: 120
-  m_CollisionDetection: 0
+  m_CollisionDetection: 2
 --- !u!136 &6069406143441254981
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -306,13 +306,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 33124b1ec40121640b92aa78dda47442, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SceneObject.Movement::MovementHandler
-  travelDragSetup: 0.95
-  travelDragFinisher: 0.995
-  recoveryDrag: 0.98
+  travelDragSetup: 0.88
+  travelDragFinisher: 0.93
+  recoveryDrag: 0.9
   hitStunPhysicsMaterial: {fileID: 13400000, guid: 5d9051d2f8d00464db5f82892d0cc82d, type: 2}
   bounceDegrade: 0.9
   minBounceVelocity: 0.9
-  splatVelocityThreshold: 15
+  splatVelocityThreshold: 30
   splatHoldDuration: 0.1
   rootMotionThreshold: 0.05
   softPushSpeed: 3
@@ -413,7 +413,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SceneObject.Hurtbox::SceneObjectHurtBoxHandler
   damageTaken: 0
   exGrowth: 2
-  damageForceScale: 0.2
+  damageForceScale: 0.57
   debugMode: 0
   debugBaseForce: 1200
   debugInfluence: 1
@@ -423,12 +423,12 @@ MonoBehaviour:
   debugLockDamage: 0
   debugLockedDamage: 0
   curHitStunState: 0
-  baseLaunchDuration: 0.05
-  launchKnockbackScale: 0.005
-  maxLaunchDuration: 0.2
+  baseLaunchDuration: 0.1
+  launchKnockbackScale: 0.0015
+  maxLaunchDuration: 0.16
   apexApproach: 0.9
   minTravelDuration: 0.05
-  recoveryDuration: 0.25
+  recoveryDuration: 0.15
   faceLaunchMinXVelocity: 0.01
   curStaggerState: -1
   debugStaggerDuration: 0.5
@@ -1073,6 +1073,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 7
       objectReference: {fileID: 0}
+    - target: {fileID: 8797796081494155526, guid: c64fa6e6aedc9f64eb9f2cf7cd6851bc, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: e6fbd47bef7be304f80786b9fc431b83, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
