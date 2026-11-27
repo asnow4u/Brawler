@@ -44,6 +44,8 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
     [SerializeField] private float driftAccel = 8f;
     private float driftVelocityApplied = 0f;    
 
+    private float groundedAttackDecceleration = 0f;
+
     // Events
     public event Action<MovementState> MovementStateChangedEvent;    
     
@@ -103,6 +105,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         actionState.ActionStateChangedEvent += OnActionStateChanged;
         actionState.GroundedStateChangedEvent += OnGroundedStateChanged;
         hurtBoxHandler.OnHitEvent += OnHitByAttack;
+        statHandler.AttackStatsChangedEvent += OnAttackStatsChanged;
 
         if (animationEventHandler != null)
             animationEventHandler.OnAnimationEventFiredEvent += OnJumpAnimationEvent;
@@ -118,6 +121,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         actionState.ActionStateChangedEvent -= OnActionStateChanged;
         actionState.GroundedStateChangedEvent -= OnGroundedStateChanged;
         hurtBoxHandler.OnHitEvent -= OnHitByAttack;
+        statHandler.AttackStatsChangedEvent -= OnAttackStatsChanged;
 
         if (animationEventHandler != null)
             animationEventHandler.OnAnimationEventFiredEvent -= OnJumpAnimationEvent;
@@ -160,6 +164,11 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             if (curMovementState == MovementState.GroundMove)
                 lastGroundedTime = Time.time;
         }
+    }
+
+    private void OnAttackStatsChanged(AttackStatData attackStats)
+    {
+        groundedAttackDecceleration = attackStats.GroundedAttackDecceleration;
     }
 
     private void OnHitByAttack(KnockBackHitData hitData)
@@ -573,7 +582,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
 
     private void DeccelerateGroundedAttackSlide()
     {
-        float decceleration = curMovementData.GroundedAttackDecceleration;
+        float decceleration = groundedAttackDecceleration;
 
         if (decceleration == 0)
         {            

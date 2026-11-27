@@ -147,6 +147,7 @@ internal class WeaponHandler : MonoBehaviour
 
         AttackStatData data = new AttackStatData();
         data.WeaponRootGameObject = weapon.gameObject;
+        data.GroundedAttackDecceleration = attackData.GroundedAttackDecceleration;
 
         if (attackData.UpTiltData != null)
             data.UpTilt = new AttackStatData.AttackStats(0, attackData.UpTiltData);

@@ -11,6 +11,9 @@ public class AttackDataCollection : ScriptableObject
     public AttackData ForwardTiltData;
     public AttackData ForwardAirData;
 
+    [Header("Grounded Movement")]
+    public float GroundedAttackDecceleration;
+
 
     #region Editor Updating
 

@@ -4,6 +4,8 @@ public class AttackStatData
 {    
     public GameObject WeaponRootGameObject;
 
+    public float GroundedAttackDecceleration;
+
     public class AttackStats
     {
         public int State;

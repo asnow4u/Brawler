@@ -16,4 +16,3 @@ MonoBehaviour:
     Animation: {fileID: -623603649343465320, guid: 5918e77edc536964898f7cfa92265633, type: 3}
     AnimationSpeed: 0.6
   GroundedXAcceleration: 100
-  GroundedAttackDecceleration: 15

@@ -18,3 +18,4 @@ MonoBehaviour:
   DownAirData: {fileID: 11400000, guid: 9b860eb5cd4242e498342e8c574853bd, type: 2}
   ForwardTiltData: {fileID: 11400000, guid: 46c3aa4c6aebd2a40b3265badf87c6c8, type: 2}
   ForwardAirData: {fileID: 11400000, guid: 24bdd350bbc292b4a99860b66c26e59c, type: 2}
+  GroundedAttackDecceleration: 15
