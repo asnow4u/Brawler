@@ -35,6 +35,9 @@ public interface ISOHurtBoxHandler : IHurtBoxHandler
     /// <summary>Ends hitstun when it is in Recovery. Returns true when hitstun was ended.</summary>
     public bool TryEndRecovery();
 
+    /// <summary>Ends hitstun in any phase. Returns true when hitstun was ended.</summary>
+    public bool TryEndHitStun();
+
     public StaggerState CurStaggerState { get; }
     public event Action<StaggerState> StaggerStateChangedEvent;
 

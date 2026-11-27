@@ -1,6 +1,7 @@
+using System;
 using UnityEngine;
 
-public partial class MovementHandler
+public partial class MovementHandler : IEnvironmentImpact
 {
     [Header("Hit Stun Drag")]
     [Tooltip("Per-FixedUpdate X velocity multiplier during Travel for an influence=0 hit (snappy stop, the setup feel).")]
@@ -35,11 +36,23 @@ public partial class MovementHandler
     private float splatHoldEndTime = 0f;
     private Vector3 splatHeldVelocity = Vector3.zero;
 
+    [Header("Impact")]
+    [Tooltip("Contact normals with a Y at or above this are ground, at or below its negative are ceiling, otherwise wall.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float surfaceNormalThreshold = 0.7f;
+    private IBounceInterceptor bounceInterceptor;
+    private ImpactData pendingImpact;
+    private float pendingImpactTime = 0f;
+    private bool hasPendingImpact = false;
+
+    public event Action<ImpactData> ImpactEvent;
+
 
     private void InitHitStunCollision()
     {
         defaultPhysicsMaterial = col.sharedMaterial;
         environmentLayerMask = LayerMask.GetMask("Environment");
+        bounceInterceptor = GetComponent<IBounceInterceptor>();
     }
 
     protected virtual void OnRecievedHitStunKnockback(KnockBackHitData hitData)
@@ -52,6 +65,9 @@ public partial class MovementHandler
     {
         if (isSplatHolding)
             EndBounceSplat();
+
+        if (state == HitStunState.Null || state == HitStunState.Pause)
+            hasPendingImpact = false;
 
         bool inHitStun = state != HitStunState.Null;
 
@@ -161,7 +177,12 @@ public partial class MovementHandler
         if (preSolveVelocity.sqrMagnitude < minBounceVelocity * minBounceVelocity)
             return;
 
-        if (!TryGetAverageContactNormal(collision, out Vector3 averageNormal))
+        if (!TryGetAverageContact(collision, out Vector3 averageNormal, out Vector3 averagePoint))
+            return;
+
+        ImpactData impact = new ImpactData(averagePoint, averageNormal, preSolveVelocity.magnitude, GetSurfaceType(averageNormal), ImpactResult.Bounce);
+
+        if (TryTech(impact))
             return;
 
         Vector3 bounceVelocity = CalculateBounceVelocity(averageNormal);
@@ -172,6 +193,8 @@ public partial class MovementHandler
         if (splatEligible && bounceVelocity.magnitude >= splatVelocityThreshold)
         {
             BeginBounceSplat(bounceVelocity);
+            impact.Result = ImpactResult.Splat;
+            RecordImpact(impact);
             return;
         }
 
@@ -179,28 +202,47 @@ public partial class MovementHandler
 
         if (bounceVelocity != Vector3.zero)
             hurtBoxHandler.RedirectLaunch(bounceVelocity);
+
+        RecordImpact(impact);
     }
 
-    private bool TryGetAverageContactNormal(Collision collision, out Vector3 averageNormal)
+    /// <summary>Averages the normals and points of the contacts the velocity is moving into.</summary>
+    private bool TryGetAverageContact(Collision collision, out Vector3 averageNormal, out Vector3 averagePoint)
     {
         averageNormal = Vector3.zero;
+        averagePoint = Vector3.zero;
+        int count = 0;
 
         for (int i = 0; i < collision.contactCount; i++)
         {
-            Vector3 normal = collision.GetContact(i).normal;
+            ContactPoint contact = collision.GetContact(i);
 
             //Only include normals from surfaces velocity is moving INTO
-            if (Vector3.Dot(normal, preSolveVelocity) >= 0)
+            if (Vector3.Dot(contact.normal, preSolveVelocity) >= 0)
                 continue;
 
-            averageNormal += normal;
+            averageNormal += contact.normal;
+            averagePoint += contact.point;
+            count++;
         }
 
-        if (averageNormal.sqrMagnitude < 1e-6f)
+        if (count == 0 || averageNormal.sqrMagnitude < 1e-6f)
             return false;
 
         averageNormal.Normalize();
+        averagePoint /= count;
         return true;
+    }
+
+    private SurfaceType GetSurfaceType(Vector3 normal)
+    {
+        if (normal.y >= surfaceNormalThreshold)
+            return SurfaceType.Ground;
+
+        if (normal.y <= -surfaceNormalThreshold)
+            return SurfaceType.Ceiling;
+
+        return SurfaceType.Wall;
     }
 
     private Vector3 CalculateBounceVelocity(Vector3 surfaceNormal)
@@ -243,6 +285,56 @@ public partial class MovementHandler
         //Held rather than set once - the collider is live now, so PhysX depenetration
         //would otherwise drift the object during the hold.
         rb.linearVelocity = Vector3.zero;
+    }
+
+    #endregion
+
+
+    #region Tech
+
+    /// <summary>Stops the object and reports a tech when the interceptor takes the contact.</summary>
+    private bool TryTech(ImpactData impact)
+    {
+        if (bounceInterceptor == null || !bounceInterceptor.TryInterceptBounce(impact))
+            return false;
+
+        if (isSplatHolding)
+            EndBounceSplat();
+
+        rb.linearVelocity = Vector3.zero;
+        hasPendingImpact = false;
+
+        impact.Result = ImpactResult.Tech;
+        ImpactEvent?.Invoke(impact);
+        return true;
+    }
+
+    /// <summary>Offers the latest contact to the interceptor while within its window after the contact or during the splat hold.</summary>
+    private bool TryLateTech()
+    {
+        if (!hasPendingImpact)
+            return false;
+
+        bool inWindow = isSplatHolding || Time.time - pendingImpactTime <= bounceInterceptor.TechWindowAfter;
+        if (!inWindow)
+        {
+            hasPendingImpact = false;
+            return false;
+        }
+
+        return TryTech(pendingImpact);
+    }
+
+    private void RecordImpact(ImpactData impact)
+    {
+        if (bounceInterceptor != null)
+        {
+            pendingImpact = impact;
+            pendingImpactTime = Time.time;
+            hasPendingImpact = true;
+        }
+
+        ImpactEvent?.Invoke(impact);
     }
 
     #endregion

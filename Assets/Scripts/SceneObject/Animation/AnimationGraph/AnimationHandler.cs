@@ -29,6 +29,7 @@ public class AnimationHandler : MonoBehaviour, IAnimation
 
     private ISceneObject sceneObject;
     private Transform model;
+    private Vector3 modelRestPosition;
     private Quaternion modelRestRotation;
     private bool rotatesOnHitStun;
     private float hitStunAngle;
@@ -40,11 +41,8 @@ public class AnimationHandler : MonoBehaviour, IAnimation
     private AnimationStatData.AnimationData airGuardAnimation;
     private bool isAirGuardApplied;
 
-    [Tooltip("Bone whose animated translation is used as root motion. It is held at its rest position after each evaluation. Leave empty for no root motion.")]
-    [SerializeField] private Transform rootMotionBone;
-    private Vector3 rootMotionBoneRest;
-    private Vector3 lastRootMotionSample;
-    private bool hasRootMotionSample = false;
+    [Tooltip("Applies the root motion of the playing clips to this SceneObject. Each clip's import settings decide which axes carry root motion.")]
+    [SerializeField] private bool useRootMotion = false;
 
     [SerializeField] RuntimeAnimatorController idleController;
     [SerializeField] RuntimeAnimatorController movementController;
@@ -72,15 +70,13 @@ public class AnimationHandler : MonoBehaviour, IAnimation
         if (animator == null)
             Debug.LogError("AnimationHandler Animator is null", gameObject);        
         animator.runtimeAnimatorController = null; //Ensure animator controller is null to avoid conflicts with playable graph
-        animator.applyRootMotion = false;
+        animator.applyRootMotion = useRootMotion;
 
         sceneObject = GetComponent<ISceneObject>();
         model = animator.transform;
+        modelRestPosition = model.localPosition;
         modelRestRotation = model.localRotation;
         rotatesOnHitStun = sceneObject.ObjectType == SceneObjectType.Player || sceneObject.ObjectType == SceneObjectType.Enemy;
-
-        if (rootMotionBone != null)
-            rootMotionBoneRest = rootMotionBone.localPosition;
 
         // eventHandler = animator.GetComponentInChildren<AnimationEventHandler>();
         // if (eventHandler == null)
@@ -221,36 +217,23 @@ public class AnimationHandler : MonoBehaviour, IAnimation
     private void OnActionStateChanged(ActionState actionState)
     {
         animationGraph.OnActionStateChanged(actionState);
-        hasRootMotionSample = false;
         rootMotionReceiver?.SetRootMotion(Vector3.zero, false);
     }
 
-    /// <summary>Converts the root motion bone's change since the last evaluation into a world velocity, forwards it, then returns the bone to its rest position. Reports zero while blending between action states.</summary>
+    /// <summary>Converts the model's root motion offset from the last evaluation into a world velocity, forwards it, then returns the model to its rest position and current hitstun rotation. Reports zero while blending between action states.</summary>
     private void ForwardRootMotion(float deltaTime)
     {
-        if (rootMotionBone == null)
+        if (!useRootMotion)
             return;
 
-        Vector3 sample = rootMotionBone.localPosition;
+        Vector3 offset = model.parent.TransformVector(model.localPosition - modelRestPosition);
         Vector3 velocity = Vector3.zero;
 
-        if (deltaTime > 0f)
-        {
-            if (animationGraph.IsBlending)
-            {
-                hasRootMotionSample = false;
-            }
-            else
-            {
-                if (hasRootMotionSample)
-                    velocity = rootMotionBone.parent.TransformVector(sample - lastRootMotionSample) / deltaTime;
+        if (deltaTime > 0f && !animationGraph.IsBlending)
+            velocity = offset / deltaTime;
 
-                lastRootMotionSample = sample;
-                hasRootMotionSample = true;
-            }
-        }
-
-        rootMotionBone.localPosition = rootMotionBoneRest;
+        model.localPosition = modelRestPosition;
+        model.localRotation = Quaternion.Euler(0f, 0f, hitStunAngle) * modelRestRotation;
 
         rootMotionReceiver?.SetRootMotion(velocity, animationGraph.IsPaused);
     }

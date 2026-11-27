@@ -62,4 +62,12 @@ public class GuardData : ScriptableObject
     public float CounterHitStunTime = 0.2f;
     [Tooltip("Seconds the guarding object's animation freezes when the blast connects.")]
     public float CounterHitPauseTime = 0.06f;
+
+    [Header("Tech")]
+    [Tooltip("Seconds before a hitstun environment contact in which a guard press techs it.")]
+    public float TechWindowBefore = 0.2f;
+    [Tooltip("Seconds after a hitstun environment contact in which a guard press still techs it. A splat hold accepts presses for its whole duration.")]
+    public float TechWindowAfter = 0.05f;
+    [Tooltip("Seconds after a hitstun guard press's tech window ends during which further guard presses are ignored.")]
+    public float TechLockout = 0.5f;
 }

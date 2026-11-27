@@ -4,7 +4,7 @@ using UnityEngine;
 [RequireComponent(typeof(ISceneObject))]
 [RequireComponent(typeof(ActionStateHandler))]
 [RequireComponent(typeof(Rigidbody))]
-public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor
+public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor, IBounceInterceptor
 {
     private ISceneObject sceneObject;
     private IActionState actionState;
@@ -34,6 +34,10 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor
     private float blastColliderRadius = 0.5f;
     private SphereCollider blastSphere;
 
+    private float techPressTime = NoPressTime;
+    private float lastSeenGuardPress = NoPressTime;
+    private const float NoPressTime = -1000f;
+
     public float AirGravityScale => guardData != null ? guardData.AirGravityScale : 1f;
     public float AirMaxFallSpeed => guardData != null ? guardData.AirMaxFallSpeed : 0f;
     public float AirSlowdownRate => guardData != null ? guardData.AirSlowdownRate : 0f;
@@ -50,6 +54,9 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor
     public Vector3 CounterBlastCenter => blastSphere != null ? blastSphere.transform.TransformPoint(blastSphere.center) : transform.position;
 
     public event Action<GuardState> GuardStateChangedEvent;
+    public event Action<ImpactData> TechEvent;
+
+    public float TechWindowAfter => guardData != null ? guardData.TechWindowAfter : 0f;
 
     private bool IsGrounded => actionState.CurGroundedState == GroundedState.Grounded;
     private bool IsGuardHeld => guardInput != null && guardInput.GuardHeld;
@@ -171,6 +178,8 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor
             return;
 
         float deltaTime = Time.fixedDeltaTime;
+
+        UpdateTechPress();
 
         counterWindowTimer = Mathf.Max(0f, counterWindowTimer - deltaTime);
         cooldownTimer = Mathf.Max(0f, cooldownTimer - deltaTime);
@@ -359,6 +368,53 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor
             rb.linearVelocity = new Vector3(pushback.x, rb.linearVelocity.y, 0f);
         else
             rb.linearVelocity = pushback;
+    }
+
+    #endregion
+
+
+    #region Tech
+
+    /// <summary>Opens a tech window for a new guard press made in hitstun, unless an earlier press's window or lockout is still running.</summary>
+    private void UpdateTechPress()
+    {
+        if (inputBuffer == null)
+            return;
+
+        float press = inputBuffer.LastPressTime(BufferedInput.Guard);
+        if (press <= lastSeenGuardPress)
+            return;
+
+        lastSeenGuardPress = press;
+
+        if (actionState.CurActionState != ActionState.HitStun)
+            return;
+
+        bool isLockedOut = press < techPressTime + guardData.TechWindowBefore + guardData.TechLockout;
+        if (!isLockedOut)
+            techPressTime = press;
+    }
+
+    /// <summary>Techs the contact when a guard press's window is open. Ends hitstun and requires a fresh press before guard can be raised.</summary>
+    public bool TryInterceptBounce(ImpactData impact)
+    {
+        if (guardData == null || actionState.CurActionState != ActionState.HitStun)
+            return false;
+
+        UpdateTechPress();
+
+        if (Time.time - techPressTime > guardData.TechWindowBefore)
+            return false;
+
+        if (!hurtBoxHandler.TryEndHitStun())
+            return false;
+
+        techPressTime = NoPressTime;
+        needsRelease = true;
+
+        impact.Result = ImpactResult.Tech;
+        TechEvent?.Invoke(impact);
+        return true;
     }
 
     #endregion

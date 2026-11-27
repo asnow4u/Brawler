@@ -21,7 +21,8 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         WeaponTrail = 1 << 2,
         Hit = 1 << 3,
         Launch = 1 << 4,
-        All = GuardShield | CounterBlast | WeaponTrail | Hit | Launch
+        Impact = 1 << 5,
+        All = GuardShield | CounterBlast | WeaponTrail | Hit | Launch | Impact
     }
 
     [Tooltip("Effect data for this scene object. Entries left empty are not set up.")]
@@ -33,6 +34,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     private ISOHurtBoxHandler soHurtBoxHandler;
     private IAttackHitBoxHandler attackHitBoxHandler;
     private IActionState actionState;
+    private IEnvironmentImpact environmentImpact;
     private new Rigidbody rigidbody;
 
     private Transform effectsRoot;
@@ -51,6 +53,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         soHurtBoxHandler = hurtBoxHandler as ISOHurtBoxHandler;
         attackHitBoxHandler = GetComponent<IAttackHitBoxHandler>();
         actionState = GetComponent<IActionState>();
+        environmentImpact = GetComponent<IEnvironmentImpact>();
         rigidbody = GetComponent<Rigidbody>();
         propertyBlock = new MaterialPropertyBlock();
 
@@ -86,6 +89,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if ((groups & EffectGroup.WeaponTrail) != 0) SetupWeaponTrails();
         if ((groups & EffectGroup.Hit) != 0) SetupHit();
         if ((groups & EffectGroup.Launch) != 0) SetupLaunch();
+        if ((groups & EffectGroup.Impact) != 0) SetupImpact();
     }
 
     private void TeardownEffects(EffectGroup groups)
@@ -95,6 +99,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if ((groups & EffectGroup.WeaponTrail) != 0) TeardownWeaponTrails();
         if ((groups & EffectGroup.Hit) != 0) TeardownHit();
         if ((groups & EffectGroup.Launch) != 0) TeardownLaunch();
+        if ((groups & EffectGroup.Impact) != 0) TeardownImpact();
     }
 
     #endregion
@@ -205,6 +210,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     private WeaponTrailEffectData subscribedWeaponTrail;
     private HitEffectData subscribedHit;
     private LaunchEffectData subscribedLaunch;
+    private ImpactEffectData subscribedImpact;
 
     private void SubscribeToDataChanges()
     {
@@ -236,12 +242,14 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         subscribedWeaponTrail = effectsData.WeaponTrail;
         subscribedHit = effectsData.Hit;
         subscribedLaunch = effectsData.Launch;
+        subscribedImpact = effectsData.Impact;
 
         if (subscribedGuardShield != null)  subscribedGuardShield.OnChangedEvent  += OnGuardShieldDataChanged;
         if (subscribedCounterBlast != null) subscribedCounterBlast.OnChangedEvent += OnCounterBlastDataChanged;
         if (subscribedWeaponTrail != null)  subscribedWeaponTrail.OnChangedEvent  += OnWeaponTrailDataChanged;
         if (subscribedHit != null)          subscribedHit.OnChangedEvent          += OnHitDataChanged;
         if (subscribedLaunch != null)       subscribedLaunch.OnChangedEvent       += OnLaunchDataChanged;
+        if (subscribedImpact != null)       subscribedImpact.OnChangedEvent       += OnImpactDataChanged;
         #endif
     }
 
@@ -253,12 +261,14 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if (subscribedWeaponTrail != null)  subscribedWeaponTrail.OnChangedEvent  -= OnWeaponTrailDataChanged;
         if (subscribedHit != null)          subscribedHit.OnChangedEvent          -= OnHitDataChanged;
         if (subscribedLaunch != null)       subscribedLaunch.OnChangedEvent       -= OnLaunchDataChanged;
+        if (subscribedImpact != null)       subscribedImpact.OnChangedEvent       -= OnImpactDataChanged;
 
         subscribedGuardShield = null;
         subscribedCounterBlast = null;
         subscribedWeaponTrail = null;
         subscribedHit = null;
         subscribedLaunch = null;
+        subscribedImpact = null;
         #endif
     }
 
@@ -277,6 +287,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     private void OnWeaponTrailDataChanged()  => dirtyGroups |= EffectGroup.WeaponTrail;
     private void OnHitDataChanged()          => dirtyGroups |= EffectGroup.Hit;
     private void OnLaunchDataChanged()       => dirtyGroups |= EffectGroup.Launch;
+    private void OnImpactDataChanged()       => dirtyGroups |= EffectGroup.Impact;
 
     /// <summary>Tears down and sets up every effect whose data changed since the last frame.</summary>
     private void RebuildDirtyEffects()

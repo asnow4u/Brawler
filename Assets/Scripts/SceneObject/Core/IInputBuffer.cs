@@ -6,6 +6,7 @@ public enum BufferedInput
     Attack,
     SwapWeapon,
     FastFall,
+    Guard,
 }
 
 public static class InputSets

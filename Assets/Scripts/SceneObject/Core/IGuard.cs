@@ -38,4 +38,7 @@ public interface IGuard
     public Vector3 CounterBlastCenter { get; }
 
     public event Action<GuardState> GuardStateChangedEvent;
+
+    /// <summary>Raised when a hitstun environment contact is teched.</summary>
+    public event Action<ImpactData> TechEvent;
 }

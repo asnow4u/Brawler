@@ -43,6 +43,7 @@ internal abstract partial class Enemy : SceneObject
     private IAttack attack;
 
     private Player player;
+    private IActionState playerActionState;
     private EnemyState state = EnemyState.Idle;
 
     private Vector3 lastKnownPlayerPosition;
@@ -57,6 +58,8 @@ internal abstract partial class Enemy : SceneObject
     protected bool CanNavigate => navAgent != null;
     protected bool IsAttacking => attack != null && attack.CurAttackState != AttackState.Null;
     protected bool IsGrounded => actionState == null || actionState.CurGroundedState == GroundedState.Grounded;
+    protected bool IsPlayerGrounded => playerActionState == null || playerActionState.CurGroundedState == GroundedState.Grounded;
+    protected float PlayerFeetY => player != null ? player.Bounds.min.y : 0f;
 
 
     #region Initialize
@@ -84,6 +87,8 @@ internal abstract partial class Enemy : SceneObject
     protected virtual void Start()
     {
         home?.Initialize(transform.position);
+
+        throwCooldown.Stagger();
     }
 
     private IEnemyHome CreateHome()
@@ -373,6 +378,10 @@ internal abstract partial class Enemy : SceneObject
             return true;
 
         player = FindFirstObjectByType<Player>();
+
+        if (player != null)
+            playerActionState = player.GetComponent<IActionState>();
+
         return player != null;
     }
 

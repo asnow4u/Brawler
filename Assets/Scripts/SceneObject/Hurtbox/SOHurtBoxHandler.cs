@@ -120,6 +120,22 @@ public class SOHurtBoxHandler : HurtBoxHandler, ISOHurtBoxHandler, ISOHurtBoxHan
         return true;
     }
 
+    public bool TryEndHitStun()
+    {
+        if (curHitStunState == HitStunState.Null)
+            return false;
+
+        if (hitStunTimerCoroutine != null)
+        {
+            StopCoroutine(hitStunTimerCoroutine);
+            hitStunTimerCoroutine = null;
+        }
+
+        hitStunDuration = 0;
+        ChangeHitStunState(HitStunState.Null);
+        return true;
+    }
+
     /// <summary>Turns the sceneObject to face opposite the horizontal launch direction.</summary>
     private void FaceAgainstLaunch(Vector3 launchVelocity)
     {

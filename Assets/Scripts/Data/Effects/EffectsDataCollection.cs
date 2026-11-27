@@ -14,6 +14,8 @@ public class EffectsDataCollection : ScriptableObject
     public HitEffectData Hit;
     [Tooltip("Particles trailing the object while launched. Requires an ISOHurtBoxHandler and a Rigidbody.")]
     public LaunchEffectData Launch;
+    [Tooltip("Particles played where a hitstun bounce, splat or tech meets the environment. Requires an IEnvironmentImpact.")]
+    public ImpactEffectData Impact;
 
     #region Editor Updating
 

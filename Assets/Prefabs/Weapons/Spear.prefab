@@ -49,7 +49,7 @@ MonoBehaviour:
   mass: 10
   weaponData:
     PlayerAttackCollection: {fileID: 11400000, guid: d6e224726f1e3da4b9d477423004a05e, type: 2}
-    EnemyAttackCollection: {fileID: 11400000, guid: da7524e99c54cb04bbd99eb974998976, type: 2}
+    EnemyAttackCollection: {fileID: 11400000, guid: 748f83a7228fd4344b76136d7b7c5a61, type: 2}
   gripPoint: {fileID: 8232719749971439155}
   enhancements: []
 --- !u!65 &1257601280874132350

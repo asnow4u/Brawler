@@ -77,6 +77,9 @@ public partial class MovementHandler : MonoBehaviour
             return;
 
         if (actionState.CurActionState == ActionState.HitStun)
+            TryLateTech();
+
+        if (actionState.CurActionState == ActionState.HitStun)
         {
             ClearRootMotionOwnership();
             UpdateHitStunMovement();

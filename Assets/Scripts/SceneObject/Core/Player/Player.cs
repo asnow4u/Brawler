@@ -154,6 +154,7 @@ public class Player : SceneObject, IMovementInput, IAttackInput, IGuardInput, II
     private void GuardInput(InputAction.CallbackContext obj)
     {
         guardHeld = true;
+        inputBuffer.Buffer(BufferedInput.Guard);
     }
 
     private void GuardCanceled(InputAction.CallbackContext obj)

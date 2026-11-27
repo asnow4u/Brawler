@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33cfbf8a6304423448f405f0cd4304e6, type: 3}
+  m_Name: WolfImpact
+  m_EditorClassIdentifier: EffectData::ImpactEffectData
+  BouncePrefab: {fileID: 9057025203222523821, guid: dfe1da1a267175e45a30b777d17e0c07, type: 3}
+  TechPrefab: {fileID: 7148076818067035357, guid: e9e62f8487d6c4444884ee1ba5711c61, type: 3}
+  MinImpactSpeed: 3
+  MaxImpactSpeed: 22
+  MinScale: 0.85
+  MaxScale: 1.25
+  MinBurstCount: 6
+  MaxBurstCount: 18

@@ -17,3 +17,4 @@ MonoBehaviour:
   WeaponTrail: {fileID: 11400000, guid: 9ba0d86ad3076bf4e8ce603601518945, type: 2}
   Hit: {fileID: 11400000, guid: cbf503efafe176840bc187f3d912520d, type: 2}
   Launch: {fileID: 11400000, guid: fd7d57bebfa6e0447829e0490a7442f0, type: 2}
+  Impact: {fileID: 11400000, guid: 57c59727942eada4795f8c8c41990f26, type: 2}
