@@ -1,0 +1,22 @@
+{
+    "name": "SceneObject.Audio",
+    "rootNamespace": "",
+    "references": [
+        "GUID:ffa81e0146ffbaa42a610bf81413d589",
+        "GUID:ab16a484669f87b4f9fd7610ae8b2d49",
+        "GUID:43ba8182e97c6d74686c3f2b19c6404f",
+        "GUID:5c910f444a332b74abd79ac76a81251c",
+        "GUID:80576365812a8274ba6e669b1aad0f40",
+        "SceneObject.HitBox",
+        "AudioData"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

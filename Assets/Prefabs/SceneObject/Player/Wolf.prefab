@@ -1115,6 +1115,7 @@ GameObject:
   - component: {fileID: 769420849253000486}
   - component: {fileID: 190504863603489094}
   - component: {fileID: 7285669690518029419}
+  - component: {fileID: 1843726160276990174}
   m_Layer: 7
   m_Name: Wolf
   m_TagString: Player
@@ -1155,17 +1156,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: SceneObject.Core::Player
   uniqueIDString: 
   objectType: 0
-  colliderPoints:
-  - {fileID: 6002567139426269600}
-  - {fileID: 1768531357441940782}
-  - {fileID: 6276693996269593103}
-  - {fileID: 7077388745598173250}
-  - {fileID: 1584255611612349176}
-  - {fileID: 7543348623178715508}
-  - {fileID: 5486688062238047544}
-  - {fileID: 7378370078259619703}
-  colliderPadding: 0.05
-  minColliderSize: 0.2
   inputBufferWindow: 0.2
   horizontalDeadzone: 0.2
   verticalDeadzone: 0.2
@@ -1299,6 +1289,7 @@ MonoBehaviour:
   minBounceVelocity: 0.9
   splatVelocityThreshold: 30
   splatHoldDuration: 0.1
+  surfaceNormalThreshold: 0.7
   rootMotionThreshold: 0.05
   softPushSpeed: 3
   softPushMinSpeed: 0.5
@@ -1434,6 +1425,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SceneObject.Effect::EffectsHandler
   effectsData: {fileID: 11400000, guid: 5be8e45a5e67c16418fffcf2db34c960, type: 2}
+--- !u!114 &1843726160276990174
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4413465122408234910}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79b68d5c05daaed47a02672fc3a6b4b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SceneObject.Audio::AudioHandler
+  audioData: {fileID: 11400000, guid: 561d0c8170e062947b2ffff6682a4bc6, type: 2}
 --- !u!1 &4842595196336543819
 GameObject:
   m_ObjectHideFlags: 0

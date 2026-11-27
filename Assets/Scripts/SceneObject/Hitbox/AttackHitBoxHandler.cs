@@ -23,6 +23,7 @@ public class AttackHitBoxHandler : HitBoxHandler, IAttackHitBoxHandler
 
     public IReadOnlyList<IHitBox> HitBoxs => hitboxs ?? Array.Empty<IHitBox>();
     public event Action HitBoxsChangedEvent;
+    public event Action HitBoxsEnabledEvent;
 
     protected override void Awake()
     {
@@ -74,6 +75,7 @@ public class AttackHitBoxHandler : HitBoxHandler, IAttackHitBoxHandler
         {
             case AnimationEventState.EnableHitbox:
                 EnableHitBoxs();
+                HitBoxsEnabledEvent?.Invoke();
                 break;
 
             case AnimationEventState.DisableHitbox:

@@ -10,6 +10,9 @@ public interface IAttackHitBoxHandler : IHitBoxHandler
     /// <summary>Raised after the weapon hitboxes are replaced.</summary>
     public event Action HitBoxsChangedEvent;
 
+    /// <summary>Raised after the weapon hitboxes are enabled by an EnableHitbox animation event.</summary>
+    public event Action HitBoxsEnabledEvent;
+
     public void SetWeaponHitBoxs(GameObject weapon);
     public void SetAttackHitData(HitData hitData, AttackHitSenderData attackHitSenderData);
 
