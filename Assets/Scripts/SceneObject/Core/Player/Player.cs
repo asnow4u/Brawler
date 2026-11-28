@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class Player : SceneObject, IMovementInput, IAttackInput, IGuardInput, IInteractionInput, IEquipmentInput, IInputBuffer, IMovementInputEditor, IAttackInputEditor
+public class Player : SceneObject, IRespawnable, IMovementInput, IAttackInput, IGuardInput, IInteractionInput, IEquipmentInput, IInputBuffer, IMovementInputEditor, IAttackInputEditor
 {
     private PlayerInputHandler inputHandler;
 
@@ -195,6 +195,23 @@ public class Player : SceneObject, IMovementInput, IAttackInput, IGuardInput, II
     public bool TryGetNewestLive(BufferedInput[] inputs, out BufferedInput newest) => inputBuffer.TryGetNewestLive(inputs, out newest);
     public void Clear(BufferedInput input) => inputBuffer.Clear(input);
     public void ClearAll() => inputBuffer.ClearAll();
+
+    #endregion
+
+
+    #region Respawn
+
+    public event Action RespawnedEvent;
+
+    public void Respawn(Vector3 position)
+    {
+        rb.linearVelocity = Vector3.zero;
+        rb.position = position;
+        transform.position = position;
+        inputBuffer.ClearAll();
+
+        RespawnedEvent?.Invoke();
+    }
 
     #endregion
 

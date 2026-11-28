@@ -9,6 +9,7 @@ public abstract class HurtBoxHandler : MonoBehaviour, IHurtBoxHandler, IHurtBoxH
 {
     protected ISceneObject sceneObject;
     protected Rigidbody rb;
+    private IRespawnable respawnable;
 
     //Hurt boxs
     protected IHurtBox[] hurtBoxes;
@@ -35,6 +36,7 @@ public abstract class HurtBoxHandler : MonoBehaviour, IHurtBoxHandler, IHurtBoxH
         rb = GetComponent<Rigidbody>();
         lastHitBy = new List<Guid>();
         interceptors = GetComponents<IHitInterceptor>();
+        respawnable = GetComponent<IRespawnable>();
 
         //Get hurtboxs
         hurtBoxes = CollectHurtBoxs();
@@ -53,6 +55,9 @@ public abstract class HurtBoxHandler : MonoBehaviour, IHurtBoxHandler, IHurtBoxH
     {
         foreach (HurtBox hurtBox in hurtBoxes)
             hurtBox.SetReceiver(ReceiveHit);
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent += OnRespawned;
     }
 
     private void OnDestroy()
@@ -64,6 +69,19 @@ public abstract class HurtBoxHandler : MonoBehaviour, IHurtBoxHandler, IHurtBoxH
     {
         foreach (HurtBox hurtBox in hurtBoxes)
             hurtBox.SetReceiver(null);
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent -= OnRespawned;
+    }
+
+    /// <summary>Resets damage taken to zero and clears the last knockback and hit record.</summary>
+    protected virtual void OnRespawned()
+    {
+        damageTaken = 0f;
+        ApplyDamageLock();
+
+        knockBackVelocity = Vector3.zero;
+        lastHitBy.Clear();
     }    
 
     /// <summary>Offers the hit to each interceptor. Applies it when none claims it.</summary>

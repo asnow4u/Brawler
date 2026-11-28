@@ -93,6 +93,8 @@ public class KillEffectSpawner : MonoBehaviour
                 return new Vector2(view.xMin, Mathf.Clamp(point.y, view.yMin, view.yMax));
             case KillZoneSide.Right:
                 return new Vector2(view.xMax, Mathf.Clamp(point.y, view.yMin, view.yMax));
+            case KillZoneSide.Top:
+                return new Vector2(Mathf.Clamp(point.x, view.xMin, view.xMax), view.yMax);
             default:
                 return new Vector2(Mathf.Clamp(point.x, view.xMin, view.xMax), view.yMin);
         }
@@ -106,6 +108,8 @@ public class KillEffectSpawner : MonoBehaviour
                 return Vector2.right;
             case KillZoneSide.Right:
                 return Vector2.left;
+            case KillZoneSide.Top:
+                return Vector2.down;
             default:
                 return Vector2.up;
         }

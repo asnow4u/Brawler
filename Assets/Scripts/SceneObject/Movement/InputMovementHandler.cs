@@ -12,6 +12,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
     // Optional Components
     private IHitBoxHandler[] hitBoxHandlers;
     private IGuard guard;
+    private IRespawnable respawnable;
 
     [Header("Movement State")]
     [SerializeField] private MovementState curMovementState;
@@ -96,6 +97,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         // Optional Components
         hitBoxHandlers = GetComponents<IHitBoxHandler>();
         guard = GetComponent<IGuard>();
+        respawnable = GetComponent<IRespawnable>();
 
         base.Awake();
     }
@@ -113,6 +115,9 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         foreach (IHitBoxHandler hitBoxHandler in hitBoxHandlers)
             hitBoxHandler.OnHitConnected += OnHitConnected;
 
+        if (respawnable != null)
+            respawnable.RespawnedEvent += OnRespawned;
+
         base.RegisterToEvents();
     }
 
@@ -128,6 +133,9 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
 
         foreach (IHitBoxHandler hitBoxHandler in hitBoxHandlers)
             hitBoxHandler.OnHitConnected -= OnHitConnected;
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent -= OnRespawned;
     
         base.UnregisterFromEvents();
     }
@@ -174,6 +182,22 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
     private void OnHitByAttack(KnockBackHitData hitData)
     {
         inputBuffer?.Clear(BufferedInput.Jump);
+    }
+
+    /// <summary>Ends any dash, jump, fast fall or ledge climb and returns the movement state to Null.</summary>
+    private void OnRespawned()
+    {
+        EndDash();
+        CancelJump();
+        EndFastFall();
+        ClearCancelWindow();
+
+        isLedgeClimbing = false;
+        hasJumped = false;
+        airJumpsPerformed = 0;
+        driftVelocityApplied = 0f;
+
+        SetCurrentMoveState(MovementState.Null);
     }
 
     private void OnHitConnected(HitSenderData hitSenderData)

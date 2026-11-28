@@ -12,6 +12,7 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor, IBounceInter
     private IGuardInput guardInput;
     private IInputBuffer inputBuffer;
     private IAttackCancel[] attackCancelSources;
+    private IRespawnable respawnable;
 
     [SerializeField] private GuardData guardData;
 
@@ -101,6 +102,7 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor, IBounceInter
 
         inputBuffer = GetComponent<IInputBuffer>();
         attackCancelSources = GetComponents<IAttackCancel>();
+        respawnable = GetComponent<IRespawnable>();
 
         if (guardData == null)
             Debug.LogError($"GuardHandler has no GuardData on {gameObject.name}.", gameObject);
@@ -142,6 +144,9 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor, IBounceInter
 
         foreach (IAttackCancel cancelSource in attackCancelSources)
             cancelSource.PerformedAttackCancel += OnPerformedAttackCancel;
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent += OnRespawned;
     }
 
     protected override void UnregisterFromEvents()
@@ -150,6 +155,9 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor, IBounceInter
 
         foreach (IAttackCancel cancelSource in attackCancelSources)
             cancelSource.PerformedAttackCancel -= OnPerformedAttackCancel;
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent -= OnRespawned;
     }
 
     #endregion
@@ -167,6 +175,19 @@ public class GuardHandler : HitBoxHandler, IGuard, IHitInterceptor, IBounceInter
     {
         if (curGuardState != GuardState.Null)
             CancelGuard();
+    }
+
+    /// <summary>Clears the guard with no cooldown. A guard held through the respawn needs a fresh press.</summary>
+    private void OnRespawned()
+    {
+        if (curGuardState != GuardState.Null)
+            CancelGuard();
+
+        cooldownTimer = 0f;
+        counterWindowTimer = 0f;
+        guardTimer = 0f;
+        techPressTime = NoPressTime;
+        needsRelease = IsGuardHeld;
     }
 
     #endregion

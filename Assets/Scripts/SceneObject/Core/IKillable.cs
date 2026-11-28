@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum KillZoneSide { Left, Right, Bottom }
+public enum KillZoneSide { Left, Right, Bottom, Top }
 
 public interface IKillable
 {

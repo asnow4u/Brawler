@@ -98,6 +98,20 @@ public class SOHurtBoxHandler : HurtBoxHandler, ISOHurtBoxHandler, ISOHurtBoxHan
         ApplyHitStun(hitData.StunTime, launchDuration, travelDuration, recoveryDuration);
     }
 
+    /// <summary>Ends stagger and hitstun, returning the action state to idle.</summary>
+    protected override void OnRespawned()
+    {
+        base.OnRespawned();
+
+        if (curStaggerState != StaggerState.Null)
+        {
+            EndStagger();
+            actionState.ChangeState(ActionState.Idle);
+        }
+
+        TryEndHitStun();
+    }
+
     public void RedirectLaunch(Vector3 launchVelocity)
     {
         FaceAgainstLaunch(launchVelocity);

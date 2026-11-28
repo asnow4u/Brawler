@@ -1,0 +1,19 @@
+{
+    "name": "Arena",
+    "rootNamespace": "",
+    "references": [
+        "GUID:ab16a484669f87b4f9fd7610ae8b2d49",
+        "GUID:5c910f444a332b74abd79ac76a81251c",
+        "GUID:d8525b045185ad8418f89abe9780c2ba",
+        "GUID:0a82446d5cfa667488cced5aa2cb990e"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -22,6 +22,7 @@ public class AttackHandler : MonoBehaviour, IAttack
     
     private IMovementAction movementHandler;
     private IAttackCancel[] attackCancelSources;
+    private IRespawnable respawnable;
     private Rigidbody rb;
 
     [Header("State")]
@@ -59,6 +60,7 @@ public class AttackHandler : MonoBehaviour, IAttack
 
         movementHandler = GetComponent<IMovementAction>();
         attackCancelSources = GetComponents<IAttackCancel>();
+        respawnable = GetComponent<IRespawnable>();
         rb = GetComponent<Rigidbody>();
 
 
@@ -76,6 +78,9 @@ public class AttackHandler : MonoBehaviour, IAttack
 
         foreach (IAttackCancel cancelSource in attackCancelSources)
             cancelSource.PerformedAttackCancel += OnPerformedAttackCancel;
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent += OnRespawned;
     }    
 
     private void OnDestroy()
@@ -94,6 +99,9 @@ public class AttackHandler : MonoBehaviour, IAttack
 
         foreach (IAttackCancel cancelSource in attackCancelSources)
             cancelSource.PerformedAttackCancel -= OnPerformedAttackCancel;
+
+        if (respawnable != null)
+            respawnable.RespawnedEvent -= OnRespawned;
     }
 
     #endregion    
@@ -141,6 +149,11 @@ public class AttackHandler : MonoBehaviour, IAttack
     }    
 
     private void OnPerformedAttackCancel(BufferedInput input)
+    {
+        SetCurrentAttackState(AttackState.Null);
+    }
+
+    private void OnRespawned()
     {
         SetCurrentAttackState(AttackState.Null);
     }
