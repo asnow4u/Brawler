@@ -1,9 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Rushes the player once engaged. When the player can be reached, closes in and swings on a
-/// cooldown. When the player cannot be reached, uses the enemy's ranged behavior. Attacks only while
-/// grounded.
+/// Rushes the player once engaged. When the player can be reached, closes in and swings. When the
+/// player cannot be reached, uses the enemy's ranged behavior. Attacks only while grounded.
 /// </summary>
 internal class RushdownEnemy : Enemy
 {
@@ -12,15 +11,6 @@ internal class RushdownEnemy : Enemy
     [SerializeField] private float attackRange = 1.75f;
     [Tooltip("Height difference above which an up or down attack is used instead of a forward one, in world units.")]
     [SerializeField] private float verticalSlotThreshold = 1f;
-    [SerializeField] private Cooldown attackCooldown = new Cooldown(1.2f, 0.5f);
-
-
-    protected override void Start()
-    {
-        base.Start();
-
-        attackCooldown.Stagger();
-    }
 
 
     #region Behavior
@@ -57,7 +47,7 @@ internal class RushdownEnemy : Enemy
 
     #region Melee
 
-    /// <summary>Attacks when in range and ready. True while the enemy should hold position.</summary>
+    /// <summary>Attacks when in range. True while the enemy should hold position.</summary>
     private bool TryMeleeAttack(Vector3 playerCenter)
     {
         if (IsAttacking)
@@ -66,11 +56,7 @@ internal class RushdownEnemy : Enemy
         if (!IsGrounded || !IsWithinOfSelf(playerCenter, attackRange))
             return false;
 
-        if (!attackCooldown.IsReady)
-            return true;
-
         PressAttack(AttackDirectionTo(playerCenter, verticalSlotThreshold));
-        attackCooldown.Trigger();
 
         return true;
     }

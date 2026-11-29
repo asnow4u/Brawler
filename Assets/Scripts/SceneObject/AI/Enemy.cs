@@ -76,6 +76,8 @@ internal abstract partial class Enemy : SceneObject
         actionState = GetComponent<IActionState>();
         attack = GetComponent<IAttack>();
 
+        InitializeRecovery();
+
         home = CreateHome();
     }
 
@@ -87,8 +89,6 @@ internal abstract partial class Enemy : SceneObject
     protected virtual void Start()
     {
         home?.Initialize(transform.position);
-
-        throwCooldown.Stagger();
     }
 
     private IEnemyHome CreateHome()
@@ -156,6 +156,9 @@ internal abstract partial class Enemy : SceneObject
     {
         if (CanEngagePlayer())
         {
+            if (state != EnemyState.Engaged)
+                OnEngageStarted();
+
             lastKnownPlayerPosition = player.Bounds.center;
             waitingAtLastKnown = false;
             state = EnemyState.Engaged;
@@ -227,6 +230,17 @@ internal abstract partial class Enemy : SceneObject
         }
 
         UpdateReachability(player.Bounds.center);
+
+        if (!IsAttacking && !IsRecovered)
+        {
+            StopMoving();
+
+            if (!IsFacing(player.Bounds.center))
+                FaceToward(player.Bounds.center);
+
+            return;
+        }
+
         OnEngaged(player.Bounds.center);
     }
 

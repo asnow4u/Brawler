@@ -22,5 +22,5 @@ MonoBehaviour:
     Animation: {fileID: 7400000, guid: e96d183b2cd76fe4db9028a0e6209e8b, type: 2}
     AnimationSpeed: 1
   StaggerAnimation:
-    Animation: {fileID: 7400000, guid: e96d183b2cd76fe4db9028a0e6209e8b, type: 2}
+    Animation: {fileID: -623603649343465320, guid: 09cc46f31713d6b4fbc72e8b477c18b2, type: 3}
     AnimationSpeed: 1

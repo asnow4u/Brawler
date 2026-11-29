@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Charges the player once engaged. When the player is grounded, level with the enemy and within
-/// charge range horizontally, charges toward them with the forward attack on a cooldown; when out of
+/// charge range horizontally, charges toward them with the forward attack; when out of
 /// range, walks toward them. When the player cannot be reached, stands on a different level, or has
 /// been airborne past the switch delay, uses the enemy's ranged behavior. A charge runs to its end once
 /// started. Attacks only while grounded.
@@ -14,21 +14,12 @@ internal class GoblinEnemy : Enemy
     [SerializeField] private float chargeRange = 8f;
     [Tooltip("Largest difference between the enemy's and the player's feet at which the player counts as level, in world units.")]
     [SerializeField] private float levelTolerance = 1f;
-    [SerializeField] private Cooldown chargeCooldown = new Cooldown(1.5f, 0.75f);
 
     [Header("Ranged Switch")]
     [Tooltip("How long the player must be airborne before the enemy switches to ranged, in seconds.")]
     [SerializeField] private float airborneSwitchDelay = 0.3f;
 
     private float playerAirborneTime;
-
-
-    protected override void Start()
-    {
-        base.Start();
-
-        chargeCooldown.Stagger();
-    }
 
 
     #region Behavior
@@ -94,8 +85,8 @@ internal class GoblinEnemy : Enemy
     #region Charge
 
     /// <summary>
-    /// Charges toward the player when both are grounded and level, the player is within charge range
-    /// and the cooldown is ready. True while the enemy should hold position.
+    /// Charges toward the player when both are grounded and level and the player is within charge range.
+    /// True while the enemy should hold position.
     /// </summary>
     private bool TryCharge(Vector3 playerCenter)
     {
@@ -105,11 +96,7 @@ internal class GoblinEnemy : Enemy
         if (Mathf.Abs(playerCenter.x - Bounds.center.x) > chargeRange)
             return false;
 
-        if (!chargeCooldown.IsReady)
-            return true;
-
         PressAttack(playerCenter.x >= Bounds.center.x ? Vector2.right : Vector2.left);
-        chargeCooldown.Trigger();
 
         return true;
     }

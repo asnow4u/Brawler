@@ -23,10 +23,16 @@ internal class Cooldown
         this.randomness = randomness;
     }
 
+    /// <summary>The base time plus a random extra up to the randomness, in seconds.</summary>
+    public float Roll()
+    {
+        return duration + UnityEngine.Random.Range(0f, randomness);
+    }
+
     /// <summary>Starts the cooldown.</summary>
     public void Trigger()
     {
-        readyTime = Time.time + duration + UnityEngine.Random.Range(0f, randomness);
+        readyTime = Time.time + Roll();
     }
 
     /// <summary>Delays the first use by a random amount up to the randomness.</summary>

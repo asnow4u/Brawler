@@ -42,10 +42,12 @@ internal abstract partial class Enemy
         if (statHandler != null)
             statHandler.EnhancementStatsChangedEvent -= OnEnhancementStatsChanged;
 
+        ReleaseRecovery();
+
         base.OnDestroy();
     }
 
-    /// <summary>Records the equipped weapon's ranged attack enhancement, and ends any pending swap.</summary>
+    /// <summary>Records the equipped weapon's ranged attack enhancement, ends any pending swap and starts the weapon swap recovery.</summary>
     private void OnEnhancementStatsChanged(EnhancementStatData enhancementStats)
     {
         rangedEnhancement = null;
@@ -60,6 +62,8 @@ internal abstract partial class Enemy
         }
 
         swapPendingUntil = 0f;
+
+        OnWeaponEquipped();
     }
 
     #endregion

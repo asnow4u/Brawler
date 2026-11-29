@@ -28,7 +28,7 @@ MonoBehaviour:
   AirSlowdownRate: 15
   PushbackBase: 2
   PushbackPerDamage: 0.2
-  AttackerStaggerTime: 0.8
+  AttackerStaggerTime: 2
   CounterWindow: 10
   CounterDuration: 0.25
   BlastRadius: 5

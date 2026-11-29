@@ -10,7 +10,6 @@ internal abstract partial class Enemy
     private static readonly AttackState[] ThrowSlots = { AttackState.UpTilt, AttackState.DownTilt, AttackState.ForwardTilt };
 
     [Header("Ranged")]
-    [SerializeField] private Cooldown throwCooldown = new Cooldown(1.5f, 0.75f);
     [Tooltip("Time between searches for a spot to throw from, in seconds.")]
     [SerializeField] private float throwSpotSearchInterval = 0.5f;
     [Tooltip("Distance between sampled spots along the ground, in world units.")]
@@ -56,12 +55,12 @@ internal abstract partial class Enemy
     }
 
     /// <summary>
-    /// Throws with the given slot when ready. Turns to face the player first for up and down throws,
+    /// Throws with the given slot while grounded. Turns to face the player first for up and down throws,
     /// which do not turn the enemy.
     /// </summary>
     private void TryThrow(AttackState slot, Vector3 playerCenter)
     {
-        if (!IsGrounded || !throwCooldown.IsReady)
+        if (!IsGrounded)
             return;
 
         if (slot != AttackState.ForwardTilt && !IsFacing(playerCenter))
@@ -71,7 +70,6 @@ internal abstract partial class Enemy
         }
 
         PressAttack(ThrowDirection(slot, playerCenter));
-        throwCooldown.Trigger();
     }
 
     /// <summary>
