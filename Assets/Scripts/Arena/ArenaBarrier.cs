@@ -25,8 +25,8 @@ public readonly struct BarrierImpact
 
 /// <summary>
 /// Left, right and top walls on the Environment layer around an area. Each FixedUpdate, a launched object
-/// (hitstun Launch or Travel) inside the walls moving into one faster than the pass-through speed, along the
-/// wall's outward normal, is force killed through it before the physics step. Reports hitstun contacts with
+/// (hitstun Launch or Travel) inside the walls with at least the pass-through damage, moving into one faster
+/// than the pass-through speed along the wall's outward normal, is force killed through it before the physics step. Reports hitstun contacts with
 /// the walls and pass-throughs as events.
 /// </summary>
 public class ArenaBarrier : MonoBehaviour
@@ -46,6 +46,9 @@ public class ArenaBarrier : MonoBehaviour
     [Tooltip("Speed into a wall, along its outward normal, at which a launched object passes through and is killed.")]
     [Min(0f)]
     [SerializeField] private float passThroughSpeed = 20f;
+    [Tooltip("Damage taken a launched object needs before it can pass through a wall and be killed.")]
+    [Min(0f)]
+    [SerializeField] private float passThroughMinDamage = 80f;
 
     [Header("Bounce")]
     [Tooltip("Minimum speed into a wall, along its normal, for a hitstun contact to fire BouncedEvent.")]
@@ -239,7 +242,7 @@ public class ArenaBarrier : MonoBehaviour
 
             IKillable killable = killables[i];
 
-            if (!IsLaunched(killable) || !TryGetBody(killable, out Rigidbody body))
+            if (!IsLaunched(killable) || !HasPassThroughDamage(killable) || !TryGetBody(killable, out Rigidbody body))
                 continue;
 
             Bounds bounds = killable.Bounds;
@@ -316,6 +319,14 @@ public class ArenaBarrier : MonoBehaviour
 
         HitStunState state = hurtBoxHandler.CurHitStunState;
         return state == HitStunState.Launch || state == HitStunState.Travel;
+    }
+
+    /// <summary>Whether the object's damage taken is at or above the pass-through damage. Called after IsLaunched.</summary>
+    private bool HasPassThroughDamage(IKillable killable)
+    {
+        return hurtBoxHandlers.TryGetValue(killable, out ISOHurtBoxHandler hurtBoxHandler)
+            && hurtBoxHandler != null
+            && hurtBoxHandler.DamageTaken >= passThroughMinDamage;
     }
 
     private bool TryGetBody(IKillable killable, out Rigidbody body)

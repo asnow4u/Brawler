@@ -20,6 +20,7 @@ public abstract class HurtBoxHandler : MonoBehaviour, IHurtBoxHandler, IHurtBoxH
 
     [Header("Damage")]
     [SerializeField] protected float damageTaken = 0;
+    public float DamageTaken => damageTaken;
     
     [Header("Knockback")]
     [Tooltip("Exponential growth of damage-scaled knockback. Lower = smoother curve, higher = sharper ramp at high damage.")]

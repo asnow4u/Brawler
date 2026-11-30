@@ -19,6 +19,7 @@ public enum StaggerState
 public interface IHurtBoxHandler
 {
     public Guid[] LastHitBy { get; }
+    public float DamageTaken { get; }
     public event Action<KnockBackHitData> OnHitEvent;
 }
 
