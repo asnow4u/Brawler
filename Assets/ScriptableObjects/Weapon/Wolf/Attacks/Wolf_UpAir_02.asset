@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: StatData::AttackData
   AnimationData:
     Animation: {fileID: -623603649343465320, guid: ef969b6e1c04c9a4187a828b04ee9f56, type: 3}
-    AnimationSpeed: 1.5
+    AnimationSpeed: 2
   BaseForce: 2300
   Influence: 0.15
   Damage: 30

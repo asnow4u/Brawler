@@ -30,7 +30,7 @@ Transform:
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 7275959119141889002}
   - {fileID: 5853944374602175895}
@@ -217,8 +217,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 14.3, y: 0.99, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 2, y: 2, z: 2}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 7203272479312925222}
   m_Father: {fileID: 0}
@@ -237,9 +237,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: SceneObject.Core::Box
   uniqueIDString: 
   objectType: 3
-  colliderPoints: []
-  colliderPadding: 0.05
-  minColliderSize: 0.2
 --- !u!65 &7036181565732152795
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -361,7 +358,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c5c7f17dd716bd7489abdda9a04acf61, type: 3}
   m_Name: 
   m_EditorClassIdentifier: SceneObject.Animation::AnimationHandler
-  rootMotionBone: {fileID: 0}
+  useRootMotion: 0
   idleController: {fileID: 9100000, guid: 659c75eada4e061488073716691dedce, type: 2}
   movementController: {fileID: 0}
   guardController: {fileID: 0}
@@ -422,6 +419,7 @@ MonoBehaviour:
   minBounceVelocity: 0.9
   splatVelocityThreshold: 30
   splatHoldDuration: 0.1
+  surfaceNormalThreshold: 0.7
   rootMotionThreshold: 0.05
   softPushSpeed: 3
   softPushMinSpeed: 0.5
