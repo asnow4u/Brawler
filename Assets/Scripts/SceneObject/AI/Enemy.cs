@@ -7,14 +7,18 @@ using UnityEngine;
 /// Engages the player on sight within range of itself, searches the last known position when sight
 /// is lost or when hit, then returns home. Holds a chase until the player leaves the disengage range
 /// of its home. With Home Mode None both radii are measured from the enemy and it stops where it is.
+///
+/// While alerted without sight it moves toward the alerted position. An alert that ignores the leash
+/// also lets sight engage at any range.
 /// </summary>
-internal abstract partial class Enemy : SceneObject
+internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
 {
-    protected enum EnemyState { Idle, Engaged, Searching, Returning }
+    protected enum EnemyState { Idle, Engaged, Alerted, Searching, Returning }
 
     private static readonly Color EngageColor = Color.yellow;
     private static readonly Color DisengageColor = new Color(1f, 0.5f, 0f);
     private static readonly Color SearchColor = new Color(1f, 0.6f, 0f);
+    private static readonly Color AlertedColor = Color.magenta;
 
     [Header("Home")]
     [SerializeField] private EnemyHomeMode homeMode = EnemyHomeMode.Post;
@@ -52,7 +56,11 @@ internal abstract partial class Enemy : SceneObject
 
     private bool wasInHitStun;
 
+    // Vertical input applied for one tick in place of the nav agent's. Zero when unused.
+    private float verticalHold;
+
     protected EnemyState State => state;
+    protected bool IsAware => state == EnemyState.Engaged || state == EnemyState.Alerted;
     protected Vector3 LastKnownPlayerPosition => lastKnownPlayerPosition;
     protected LayerMask SightBlockingMask => sightBlockingMask;
     protected bool CanNavigate => navAgent != null;
@@ -60,6 +68,10 @@ internal abstract partial class Enemy : SceneObject
     protected bool IsGrounded => actionState == null || actionState.CurGroundedState == GroundedState.Grounded;
     protected bool IsPlayerGrounded => playerActionState == null || playerActionState.CurGroundedState == GroundedState.Grounded;
     protected float PlayerFeetY => player != null ? player.Bounds.min.y : 0f;
+    protected Player TargetPlayer => player;
+
+    /// <summary>While true the nav agent is not ticked and only held overrides drive movement input.</summary>
+    protected virtual bool NavigationSuspended => false;
 
 
     #region Initialize
@@ -134,11 +146,23 @@ internal abstract partial class Enemy : SceneObject
         }
 
         if (CanNavigate)
-            ApplyNavIntent(navAgent.Tick());
+            ApplyNavIntent(NavigationSuspended ? NavIntent.None : navAgent.Tick());
     }
 
     /// <summary>What the enemy does each tick while engaged with the player.</summary>
     protected abstract void OnEngaged(Vector3 playerCenter);
+
+    /// <summary>What the enemy does each tick while engaged and waiting out its recovery. Holds still facing the player.</summary>
+    protected virtual void OnRecovering(Vector3 playerCenter)
+    {
+        StopMoving();
+
+        if (!IsFacing(playerCenter))
+            FaceToward(playerCenter);
+    }
+
+    /// <summary>Called on the tick the enemy enters hitstun.</summary>
+    protected virtual void OnHitStunStarted() { }
 
     /// <summary>Marks where the enemy was hit as the last known position and starts searching there.</summary>
     private void CheckForHit()
@@ -146,26 +170,37 @@ internal abstract partial class Enemy : SceneObject
         bool inHitStun = actionState != null && actionState.CurActionState == ActionState.HitStun;
 
         if (inHitStun && !wasInHitStun)
+        {
             BeginSearch(transform.position);
+            OnHitStunStarted();
+        }
 
         wasInHitStun = inHitStun;
     }
 
-    /// <summary>Engages on sight, drops to searching when sight is lost, then runs the search.</summary>
+    /// <summary>
+    /// Engages on sight, otherwise follows an active alert, drops to searching when both are lost, then
+    /// runs the search.
+    /// </summary>
     private void UpdateState()
     {
-        if (CanEngagePlayer())
-        {
-            if (state != EnemyState.Engaged)
-                OnEngageStarted();
+        bool alerted = HasActiveAlert;
 
+        if (CanEngagePlayer(alerted && alertIgnoresLeash))
+        {
+            EnterAware(EnemyState.Engaged);
             lastKnownPlayerPosition = player.Bounds.center;
-            waitingAtLastKnown = false;
-            state = EnemyState.Engaged;
             return;
         }
 
-        if (state == EnemyState.Engaged)
+        if (alerted)
+        {
+            EnterAware(EnemyState.Alerted);
+            lastKnownPlayerPosition = alertPosition;
+            return;
+        }
+
+        if (IsAware)
         {
             BeginSearch(lastKnownPlayerPosition);
             return;
@@ -173,6 +208,16 @@ internal abstract partial class Enemy : SceneObject
 
         if (state == EnemyState.Searching)
             UpdateSearch();
+    }
+
+    /// <summary>Enters an aware state, starting the engage cooldown when coming from an unaware one.</summary>
+    private void EnterAware(EnemyState awareState)
+    {
+        if (!IsAware)
+            OnEngageStarted();
+
+        waitingAtLastKnown = false;
+        state = awareState;
     }
 
     private void BeginSearch(Vector3 position)
@@ -207,6 +252,10 @@ internal abstract partial class Enemy : SceneObject
                 ApplyEngaged();
                 break;
 
+            case EnemyState.Alerted:
+                OnAlerted(lastKnownPlayerPosition);
+                break;
+
             case EnemyState.Searching:
                 ApplySearching();
                 break;
@@ -233,11 +282,7 @@ internal abstract partial class Enemy : SceneObject
 
         if (!IsAttacking && !IsRecovered)
         {
-            StopMoving();
-
-            if (!IsFacing(player.Bounds.center))
-                FaceToward(player.Bounds.center);
-
+            OnRecovering(player.Bounds.center);
             return;
         }
 
@@ -305,6 +350,18 @@ internal abstract partial class Enemy : SceneObject
             navAgent.Stop();
     }
 
+    /// <summary>Holds vertical input for this tick in place of the nav agent's.</summary>
+    protected void HoldVertical(float direction)
+    {
+        verticalHold = Mathf.Clamp(direction, -1f, 1f);
+    }
+
+    /// <summary>Whether the nav agent has a route to a position. False without a nav agent.</summary>
+    protected bool CanReachPosition(Vector3 position)
+    {
+        return CanNavigate && navAgent.CanReach(position);
+    }
+
     /// <summary>The run of ground under the enemy it can walk along. False without a nav agent or ground.</summary>
     protected bool TryGetGroundSpan(out float minX, out float maxX, out float surfaceY)
     {
@@ -321,14 +378,17 @@ internal abstract partial class Enemy : SceneObject
 
     /// <summary>
     /// Applies a navigation intent to movement input, pressing or releasing jump when HoldJump changes.
-    /// A facing request replaces the horizontal input for this tick.
+    /// A facing request replaces the horizontal input and a vertical hold replaces the vertical input
+    /// for this tick.
     /// </summary>
     private void ApplyNavIntent(NavIntent intent)
     {
         float horizontal = faceDirection != 0f ? faceDirection : intent.Horizontal;
+        float vertical = verticalHold != 0f ? verticalHold : intent.Vertical;
         faceDirection = 0f;
+        verticalHold = 0f;
 
-        SetMovement(new Vector2(horizontal, intent.Vertical));
+        SetMovement(new Vector2(horizontal, vertical));
 
         if (intent.HoldJump == IsJumpHeld)
             return;
@@ -370,15 +430,19 @@ internal abstract partial class Enemy : SceneObject
 
     /// <summary>
     /// Whether the player is in range and visible. Range is measured from the enemy, and also from
-    /// home while already pursuing.
+    /// home while already pursuing. With ignore range, only visibility is checked.
     /// </summary>
-    private bool CanEngagePlayer()
+    private bool CanEngagePlayer(bool ignoreRange)
     {
         if (!TryGetPlayer())
             return false;
 
         Vector3 playerCenter = player.Bounds.center;
-        bool pursuing = state == EnemyState.Engaged || state == EnemyState.Searching;
+
+        if (ignoreRange)
+            return HasSightTo(playerCenter);
+
+        bool pursuing = IsAware || state == EnemyState.Searching;
 
         bool inRange = IsWithinOfSelf(playerCenter, engageRadius)
                     || (pursuing && IsWithinOfHome(playerCenter, disengageRadius));
@@ -396,6 +460,13 @@ internal abstract partial class Enemy : SceneObject
         if (player != null)
             playerActionState = player.GetComponent<IActionState>();
 
+        return player != null;
+    }
+
+    /// <summary>The player's center, when there is a player.</summary>
+    public bool TryGetAimTarget(out Vector3 point)
+    {
+        point = TryGetPlayer() ? player.Bounds.center : Vector3.zero;
         return player != null;
     }
 
@@ -461,6 +532,7 @@ internal abstract partial class Enemy : SceneObject
             return;
 
         Gizmos.color = state == EnemyState.Engaged ? Color.red
+                     : state == EnemyState.Alerted ? AlertedColor
                      : state == EnemyState.Searching ? SearchColor
                      : Color.grey;
         Gizmos.DrawLine(Bounds.center, player.Bounds.center);

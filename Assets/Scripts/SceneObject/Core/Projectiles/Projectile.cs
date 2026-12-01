@@ -31,7 +31,7 @@ public class Projectile : SceneObject
     [Tooltip("Fastest speed after being hit, in world units per second.")]
     [SerializeField] private float maxDeflectSpeed = 30f;
 
-    private TrajectoryData trajectory;
+    private Trajectory trajectory;
     private Guid ownerID;
 
     private float gravity;
@@ -64,14 +64,39 @@ public class Projectile : SceneObject
     /// Launches along a trajectory at an angle in degrees, 0 being right and 90 up, adjusted toward a
     /// target within the trajectory's assist settings.
     /// </summary>
-    public void Launch(Guid ownerID, float launchAngle, TrajectoryData trajectory)
+    public void Launch(Guid ownerID, float launchAngle, Trajectory trajectory)
     {
         this.trajectory = trajectory;
 
-        float trajectoryGravity = trajectory is LobTrajectoryData lob ? lob.Gravity : 0f;
         float angle = AssistedLaunchAngle(launchAngle, trajectory, ownerID);
 
-        Launch(ownerID, AngleToDirection(angle) * trajectory.Speed, trajectoryGravity, trajectory.Lifetime);
+        Launch(ownerID, AngleToDirection(angle) * trajectory.Speed, trajectory.Gravity, trajectory.Lifetime);
+    }
+
+    /// <summary>
+    /// Launches along a trajectory at an angle in degrees, 0 being right and 90 up, adjusted toward the
+    /// target point only, within the trajectory's assist settings.
+    /// </summary>
+    public void Launch(Guid ownerID, float launchAngle, Trajectory trajectory, Vector3 target)
+    {
+        this.trajectory = trajectory;
+
+        float angle = launchAngle;
+
+        if (Vector3.Distance(target, transform.position) <= trajectory.AssistRange &&
+            TryAssistAngle(launchAngle, trajectory, target, out float assistedAngle, out float correction) &&
+            correction <= trajectory.AssistMaxCorrection)
+            angle = assistedAngle;
+
+        Launch(ownerID, AngleToDirection(angle) * trajectory.Speed, trajectory.Gravity, trajectory.Lifetime);
+    }
+
+    /// <summary>Launches along a trajectory at an angle in degrees, 0 being right and 90 up, with no adjustment.</summary>
+    public void LaunchUnassisted(Guid ownerID, float launchAngle, Trajectory trajectory)
+    {
+        this.trajectory = trajectory;
+
+        Launch(ownerID, AngleToDirection(launchAngle) * trajectory.Speed, trajectory.Gravity, trajectory.Lifetime);
     }
 
     /// <summary>Launches at a velocity. Hits ignore the owner.</summary>
@@ -93,7 +118,7 @@ public class Projectile : SceneObject
     /// The angle that hits the target needing the smallest correction, when that correction is within
     /// the trajectory's maximum. Otherwise the intended angle.
     /// </summary>
-    private float AssistedLaunchAngle(float intendedAngle, TrajectoryData trajectory, Guid ownerID)
+    private float AssistedLaunchAngle(float intendedAngle, Trajectory trajectory, Guid ownerID)
     {
         float bestAngle = intendedAngle;
         float bestCorrection = trajectory.AssistMaxCorrection;
@@ -103,13 +128,8 @@ public class Projectile : SceneObject
             if (!IsAssistCandidate(candidate, ownerID, trajectory.AssistRange))
                 continue;
 
-            Vector3 offset = candidate.Bounds.center - transform.position;
-
-            if (!trajectory.TrySolveAngles(offset, trajectory.Speed, out float lowAngle, out float highAngle))
+            if (!TryAssistAngle(intendedAngle, trajectory, candidate.Bounds.center, out float angle, out float correction))
                 continue;
-
-            float angle = ClosestAngle(intendedAngle, lowAngle, highAngle);
-            float correction = Mathf.Abs(Mathf.DeltaAngle(intendedAngle, angle));
 
             if (correction > bestCorrection)
                 continue;
@@ -119,6 +139,23 @@ public class Projectile : SceneObject
         }
 
         return bestAngle;
+    }
+
+    /// <summary>
+    /// The arc angle that reaches the target closest to the intended angle, and its difference from the
+    /// intended angle in degrees. False when the target is out of reach.
+    /// </summary>
+    private bool TryAssistAngle(float intendedAngle, Trajectory trajectory, Vector3 target, out float angle, out float correction)
+    {
+        angle = intendedAngle;
+        correction = 0f;
+
+        if (!trajectory.TrySolveAngles(target - transform.position, trajectory.Speed, out float lowAngle, out float highAngle))
+            return false;
+
+        angle = ClosestAngle(intendedAngle, lowAngle, highAngle);
+        correction = Mathf.Abs(Mathf.DeltaAngle(intendedAngle, angle));
+        return true;
     }
 
     /// <summary>Not this projectile, its owner, or another projectile, and within range.</summary>
@@ -250,7 +287,7 @@ public class Projectile : SceneObject
 
     #region Flight
 
-    private void FixedUpdate()
+    protected virtual void FixedUpdate()
     {
         if (gravity > 0f)
             rb.linearVelocity += Vector3.down * gravity * Time.fixedDeltaTime;
@@ -265,7 +302,13 @@ public class Projectile : SceneObject
     private void OnCollisionEnter(Collision collision)
     {
         if (collision.gameObject.layer == LayerMask.NameToLayer("Environment"))
-            Destroy(gameObject);
+            OnEnvironmentContact(collision);
+    }
+
+    /// <summary>Called on contact with the environment. Removes the projectile.</summary>
+    protected virtual void OnEnvironmentContact(Collision collision)
+    {
+        Destroy(gameObject);
     }
 
     #endregion

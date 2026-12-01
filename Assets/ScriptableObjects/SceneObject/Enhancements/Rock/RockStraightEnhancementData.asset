@@ -14,5 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: StatData::EnhancementData
   Trigger: 0
   SpawnPrefab: {fileID: 6006882022988511102, guid: 36046fc5070e2b743a4f25b4fb54dc91, type: 3}
-  Trajectory: {fileID: 11400000, guid: c7747af27b7ea7e4fbbcc237815c3408, type: 2}
+  Trajectory:
+    UpTiltAngle: 90
+    DownTiltAngle: 0
+    ForwardTiltAngle: 0
+    UpAirAngle: 90
+    DownAirAngle: 270
+    ForwardAirAngle: 0
+    Speed: 12
+    Lifetime: 3
+    Gravity: 0
+    AssistRange: 10
+    AssistMaxCorrection: 5
   IsRanged: 1

@@ -23,7 +23,8 @@ internal abstract partial class Enemy
     private float faceDirection;
 
     protected bool HasRangedWeaponEquipped => rangedEnhancement != null;
-    protected TrajectoryData RangedTrajectory => rangedEnhancement?.Trajectory;
+    protected Trajectory RangedTrajectory => rangedEnhancement?.Trajectory;
+    protected GameObject RangedSpawnPrefab => rangedEnhancement?.SpawnPrefab;
     protected bool PlayerReachable => playerReachable;
 
 

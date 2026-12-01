@@ -6,6 +6,8 @@ using UnityEngine;
 /// Locks an area while the player's center is inside its trigger box: raises the barrier and begins its spawners.
 /// Lowers the barrier once every spawner is cleared, then re-arms the trigger after the cooldown. Resets when the
 /// player is killed while locked: spawners are reset, the barrier is lowered and the trigger is re-armed.
+/// While locked, alerts every alertable scene object whose center is inside the barrier walls to the player's
+/// position each physics tick, ignoring their leash.
 /// </summary>
 [RequireComponent(typeof(BoxCollider))]
 public class Arena : MonoBehaviour
@@ -26,8 +28,15 @@ public class Arena : MonoBehaviour
     [Header("State")]
     [SerializeField] private ArenaState curState = ArenaState.Idle;
 
+    private const float MinAlertDepth = 10f;
+
     private BoxCollider trigger;
     private Coroutine rearmCoroutine;
+
+    private ISceneObject lockedPlayer;
+    private int alertMask;
+    private readonly Collider[] alertHits = new Collider[64];
+    private readonly HashSet<IAlertable> alertTargets = new HashSet<IAlertable>();
 
 
     #region Initialize
@@ -36,6 +45,8 @@ public class Arena : MonoBehaviour
     {
         trigger = GetComponent<BoxCollider>();
         trigger.isTrigger = true;
+
+        alertMask = LayerMask.GetMask("SceneObject");
 
         if (gameObject.layer == LayerMask.NameToLayer("Environment"))
             Debug.LogError("Arena trigger must not be on the Environment layer.", gameObject);
@@ -94,7 +105,7 @@ public class Arena : MonoBehaviour
         if (!ContainsXY(trigger.bounds, sceneObject.Bounds.center))
             return;
 
-        Lock();
+        Lock(sceneObject);
     }
 
     private static bool ContainsXY(Bounds bounds, Vector3 point)
@@ -108,9 +119,10 @@ public class Arena : MonoBehaviour
 
     #region State
 
-    private void Lock()
+    private void Lock(ISceneObject player)
     {
         curState = ArenaState.Locked;
+        lockedPlayer = player;
 
         if (barrier != null)
             barrier.Raise(trigger.bounds);
@@ -147,6 +159,7 @@ public class Arena : MonoBehaviour
         if (barrier != null)
             barrier.Lower();
 
+        lockedPlayer = null;
         curState = ArenaState.Cooldown;
         rearmCoroutine = StartCoroutine(RearmAfterCooldown());
     }
@@ -187,7 +200,56 @@ public class Arena : MonoBehaviour
             rearmCoroutine = null;
         }
 
+        lockedPlayer = null;
         curState = ArenaState.Idle;
+    }
+
+    #endregion
+
+
+    #region Alert
+
+    private void FixedUpdate()
+    {
+        if (curState == ArenaState.Locked)
+            AlertInside();
+    }
+
+    /// <summary>Alerts every alertable scene object whose center is inside the barrier walls to the player's position.</summary>
+    private void AlertInside()
+    {
+        if (lockedPlayer == null)
+            return;
+
+        Bounds area = WallBounds();
+        Vector3 playerPosition = lockedPlayer.Bounds.center;
+        int count = Physics.OverlapBoxNonAlloc(area.center, area.extents, alertHits, Quaternion.identity, alertMask, QueryTriggerInteraction.Ignore);
+
+        alertTargets.Clear();
+
+        for (int i = 0; i < count; i++)
+        {
+            Rigidbody body = alertHits[i].attachedRigidbody;
+
+            if (body == null || !body.TryGetComponent(out IAlertable alertable) || !alertTargets.Add(alertable))
+                continue;
+
+            if (!body.TryGetComponent(out ISceneObject sceneObject) || !ContainsXY(area, sceneObject.Bounds.center))
+                continue;
+
+            alertable.Alert(playerPosition, true);
+        }
+    }
+
+    /// <summary>The trigger bounds expanded by the barrier padding, with at least the minimum alert depth.</summary>
+    private Bounds WallBounds()
+    {
+        Bounds area = trigger.bounds;
+        float padding = barrier != null ? barrier.Padding : 0f;
+
+        area.size = new Vector3(area.size.x + padding * 2f, area.size.y + padding * 2f, Mathf.Max(area.size.z, MinAlertDepth));
+
+        return area;
     }
 
     #endregion

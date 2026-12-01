@@ -10,6 +10,7 @@ public class MovementStatData
     public bool WallJumpValid = false;
     public bool LedgeClimbValid = false;
     public bool WallRunValid = false;
+    public bool ClimbValid = false;
 
     //Grounded Movement
     public float MaxGroundedVelocity;
@@ -55,4 +56,8 @@ public class MovementStatData
     public float WallRunMinTriggerSpeed;
     public float WallRunMinJumpVelocity;
     public float WallRunJumpVelocity;
+
+    //Climb
+    public float ClimbSpeed;
+    public float ClimbJumpOffVelocity;
 }

@@ -14,6 +14,7 @@ public class EnhancementHandler : MonoBehaviour
     private IAnimationEvent animationEventHandler;
     private IAttack attackHandler;
     private IAttackHitBoxHandler attackHitBoxHandler;
+    private IAimTarget aimTarget;
 
     private readonly List<EnhancementStatData.EnhancementStats> enhancements = new List<EnhancementStatData.EnhancementStats>();
 
@@ -35,6 +36,7 @@ public class EnhancementHandler : MonoBehaviour
         animationEventHandler = GetComponentInChildren<IAnimationEvent>();
         attackHandler = GetComponent<IAttack>();
         attackHitBoxHandler = GetComponent<IAttackHitBoxHandler>();
+        aimTarget = GetComponent<IAimTarget>();
 
         RegisterToEvents();
     }
@@ -136,15 +138,27 @@ public class EnhancementHandler : MonoBehaviour
         if (attackHitBoxHandler != null)
             attackHitBoxHandler.IgnoreForCurrentAttack(projectile.UniqueID);
 
-        projectile.Launch(sceneObject.UniqueID, LaunchAngle(enhancement.Trajectory), enhancement.Trajectory);
+        float launchAngle = LaunchAngle(enhancement.Trajectory);
+
+        if (!enhancement.AimAtOwnerTarget)
+        {
+            projectile.Launch(sceneObject.UniqueID, launchAngle, enhancement.Trajectory);
+            return;
+        }
+
+        if (aimTarget != null && aimTarget.TryGetAimTarget(out Vector3 target))
+            projectile.Launch(sceneObject.UniqueID, launchAngle, enhancement.Trajectory, target);
+        else
+            projectile.LaunchUnassisted(sceneObject.UniqueID, launchAngle, enhancement.Trajectory);
     }
 
-    /// <summary>The weapon's position, or the center of the scene object when there is no weapon.</summary>
+    /// <summary>The weapon's root, or the center of the scene object when there is no weapon.</summary>
     private Vector3 SpawnPosition()
     {
         GameObject weaponRoot = curAttackStatData?.WeaponRootGameObject;
 
-        Vector3 position = weaponRoot != null ? weaponRoot.transform.position : sceneObject.Bounds.center;
+        Vector3 position = weaponRoot != null ? weaponRoot.transform.position
+                         : sceneObject.Bounds.center;
         position.z = 0f;
 
         return position;
@@ -164,7 +178,7 @@ public class EnhancementHandler : MonoBehaviour
     }
 
     /// <summary>The trajectory's angle for the current attack, mirrored when facing left.</summary>
-    private float LaunchAngle(TrajectoryData trajectory)
+    private float LaunchAngle(Trajectory trajectory)
     {
         float angle = trajectory.GetAngle((int)curAttackState);
 

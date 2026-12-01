@@ -172,6 +172,11 @@ public class StatHandler : MonoBehaviour, IStats
             else
                 movementAnimations.Add(10, null);
 
+            if (movementData.ClimbData != null)
+                movementAnimations.Add(11, new AnimationStatData.AnimationData(movementData.ClimbData.AnimationData.Animation, movementData.ClimbData.AnimationData.AnimationSpeed));
+            else
+                movementAnimations.Add(11, null);
+
             statData.MovementAnimations = movementAnimations;
         }
 
@@ -312,6 +317,15 @@ public class StatHandler : MonoBehaviour, IStats
         else
             Debug.LogWarning(gameObject.name + "'s MovementData.WallRunData is null or invalid", gameObject);
 
+        if (data.ClimbData != null && data.ClimbData.IsValid())
+        {
+            statData.ClimbSpeed = data.ClimbData.ClimbSpeed;
+            statData.ClimbJumpOffVelocity = data.ClimbData.JumpOffVelocity;
+            statData.ClimbValid = true;
+        }
+        else if (data.ClimbData != null)
+            Debug.LogWarning(gameObject.name + "'s MovementData.ClimbData is invalid", gameObject);
+
         return statData;
     }
 
@@ -413,6 +427,7 @@ public class StatHandler : MonoBehaviour, IStats
         if (movementData.WallJumpData != null)   movementData.WallJumpData.OnChangedEvent   += OnDataChanged;
         if (movementData.LedgeClimbData != null) movementData.LedgeClimbData.OnChangedEvent += OnDataChanged;
         if (movementData.WallRunData != null)    movementData.WallRunData.OnChangedEvent    += OnDataChanged;
+        if (movementData.ClimbData != null)      movementData.ClimbData.OnChangedEvent      += OnDataChanged;
         #endif
     }
 
@@ -429,6 +444,7 @@ public class StatHandler : MonoBehaviour, IStats
         if (movementData.WallJumpData != null)   movementData.WallJumpData.OnChangedEvent   -= OnDataChanged;
         if (movementData.LedgeClimbData != null) movementData.LedgeClimbData.OnChangedEvent -= OnDataChanged;
         if (movementData.WallRunData != null)    movementData.WallRunData.OnChangedEvent    -= OnDataChanged;
+        if (movementData.ClimbData != null)      movementData.ClimbData.OnChangedEvent      -= OnDataChanged;
         #endif
     }
 

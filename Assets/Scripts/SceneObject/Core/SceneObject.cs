@@ -232,22 +232,6 @@ public abstract class SceneObject : MonoBehaviour, ISceneObject, IKillable
         return null;
     }
 
-    public bool ClimbableSurfaceAvailable()
-    {        
-        Vector3 center = Bounds.center;
-        Vector3 halfExtents = Bounds.extents;
-
-        Collider[] hits = Physics.OverlapBox(
-            center,
-            halfExtents,
-            Quaternion.identity,
-            LayerMask.GetMask("Climbable"),
-            QueryTriggerInteraction.Collide
-        );
-
-        return hits.Length > 0;
-    }
-
     #endregion
 
 

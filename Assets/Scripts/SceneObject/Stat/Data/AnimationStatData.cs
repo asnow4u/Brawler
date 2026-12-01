@@ -17,7 +17,6 @@ public class AnimationStatData
 
     public AnimationData GroundedIdleAnimation;
     public AnimationData AirIdleAnimation;
-    public AnimationData ClimbIdleAnimation;
 
     public Dictionary<int, AnimationData> MovementAnimations;
     public Dictionary<int, AnimationData> AttackAnimations;

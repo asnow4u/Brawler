@@ -11,7 +11,8 @@ public enum MovementState
     AirJump = 7,
     WallJump = 8,
     WallRun = 9,
-    Dash = 10
+    Dash = 10,
+    Climb = 11
 }
 
 public interface IMovementAction
@@ -19,4 +20,5 @@ public interface IMovementAction
     public MovementState CurMovementState { get; }
     public bool IsInJumpSquat { get; }
     public event Action<MovementState> MovementStateChangedEvent;
+    public event Action<float> MovementAnimationSpeedScaleChangedEvent;
 }

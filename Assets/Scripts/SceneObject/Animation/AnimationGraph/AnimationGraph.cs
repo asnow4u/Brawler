@@ -36,6 +36,10 @@ internal class AnimationGraph : IDisposable
     private float pauseTimer = 0f;
     private const float BlendDuration = 0.1f;
 
+    // Movement layer speed scale
+    private float movementSpeedScale = 1f;
+    private Enum lastMovementState;
+
     public bool IsBlending => currentIndex != targetIndex;
     public bool IsPaused => pauseTimer > 0f;
 
@@ -294,15 +298,38 @@ internal class AnimationGraph : IDisposable
         {
             Resume();
 
-            float speed = 1f;
-            ControllerBinding binding = controllerBindings[layerIndex];
-            if (binding != null && binding.Speeds.TryGetValue(stateValue, out float storedSpeed))
-                speed = storedSpeed;
+            float speed = GetStoredSpeed(layerIndex, stateValue);
+
+            if (layerIndex == 1)
+            {
+                lastMovementState = stateValue;
+                speed *= movementSpeedScale;
+            }
             
             controllers[layerIndex].SetFloat("SpeedMultiplier", speed);
             controllers[layerIndex].SetInteger("State", Convert.ToInt32(stateValue));
             controllers[layerIndex].Play(stateValue.ToString(), 0, 0);
         }
+    }
+
+    private float GetStoredSpeed(int layerIndex, Enum stateValue)
+    {
+        ControllerBinding binding = controllerBindings[layerIndex];
+        if (binding != null && binding.Speeds.TryGetValue(stateValue, out float storedSpeed))
+            return storedSpeed;
+
+        return 1f;
+    }
+
+    /// <summary>Scales the playback speed of the movement layer's current clip. Negative plays it in reverse.</summary>
+    public void SetMovementSpeedScale(float scale)
+    {
+        movementSpeedScale = scale;
+
+        if (controllers[1].IsNull() || lastMovementState == null)
+            return;
+
+        controllers[1].SetFloat("SpeedMultiplier", GetStoredSpeed(1, lastMovementState) * scale);
     }
 
     public void Pause(float seconds)

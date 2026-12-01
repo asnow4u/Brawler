@@ -152,7 +152,10 @@ public class AnimationHandler : MonoBehaviour, IAnimation
         hurtBoxHandler.StaggerStateChangedEvent += OnStaggerStateChanged;
 
         if (movementHandler != null)
+        {
             movementHandler.MovementStateChangedEvent += OnMovementStateChanged;
+            movementHandler.MovementAnimationSpeedScaleChangedEvent += OnMovementAnimationSpeedScaleChanged;
+        }
         
         if (attackHandler != null)
             attackHandler.AttackStateChangedEvent += OnAttackStateChanged;
@@ -189,7 +192,10 @@ public class AnimationHandler : MonoBehaviour, IAnimation
         hurtBoxHandler.StaggerStateChangedEvent -= OnStaggerStateChanged;
 
         if (movementHandler != null)
+        {
             movementHandler.MovementStateChangedEvent -= OnMovementStateChanged;
+            movementHandler.MovementAnimationSpeedScaleChangedEvent -= OnMovementAnimationSpeedScaleChanged;
+        }
 
         if (attackHandler != null)
             attackHandler.AttackStateChangedEvent -= OnAttackStateChanged;
@@ -252,6 +258,11 @@ public class AnimationHandler : MonoBehaviour, IAnimation
             return;
 
         animationGraph.ChangeMovementStateInput(moveState);        
+    }
+
+    private void OnMovementAnimationSpeedScaleChanged(float scale)
+    {
+        animationGraph.SetMovementSpeedScale(scale);
     }
 
     private void OnAttackStateChanged(AttackState attackState)

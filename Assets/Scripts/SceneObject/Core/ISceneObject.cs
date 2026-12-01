@@ -17,7 +17,6 @@ public interface ISceneObject
     //Collision
     public Bounds Bounds { get; }
     public bool TryDetectCollision(Direction direction, float dist, LayerMask mask, out Collider collidingCollider);
-    public bool ClimbableSurfaceAvailable();
 
     //Debug
     public void Log(string log);

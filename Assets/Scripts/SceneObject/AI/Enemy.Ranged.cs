@@ -148,7 +148,7 @@ internal abstract partial class Enemy
     {
         slot = AttackState.Null;
 
-        TrajectoryData trajectory = RangedTrajectory;
+        Trajectory trajectory = RangedTrajectory;
         if (trajectory == null)
             return false;
 

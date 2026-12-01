@@ -7,8 +7,9 @@ public class EnhancementStatData
     {
         public EnhancementTrigger Trigger;
         public GameObject SpawnPrefab;
-        public TrajectoryData Trajectory;
+        public Trajectory Trajectory;
         public bool IsRanged;
+        public bool AimAtOwnerTarget;
 
         public EnhancementStats(EnhancementData data)
         {
@@ -16,6 +17,7 @@ public class EnhancementStatData
             SpawnPrefab = data.SpawnPrefab;
             Trajectory = data.Trajectory;
             IsRanged = data.IsRanged;
+            AimAtOwnerTarget = data.AimAtOwnerTarget;
         }
     }
 

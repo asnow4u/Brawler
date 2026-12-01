@@ -12,6 +12,7 @@ public class MovementDataCollection : ScriptableObject
     public WallJumpData WallJumpData;
     public LedgeClimbData LedgeClimbData;
     public WallRunData WallRunData;
+    public ClimbData ClimbData;
 
     #region Editor Updating
 

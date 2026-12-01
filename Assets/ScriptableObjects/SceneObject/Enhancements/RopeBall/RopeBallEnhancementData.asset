@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a7f883fb68eb7046b4f50e0c7701c57, type: 3}
+  m_Name: RopeBallEnhancementData
+  m_EditorClassIdentifier: StatData::EnhancementData
+  Trigger: 0
+  SpawnPrefab: {fileID: 6006882022988511102, guid: 14b5a5bcb25185a4499893bc94946f3e, type: 3}
+  Trajectory:
+    UpTiltAngle: 90
+    DownTiltAngle: 0
+    ForwardTiltAngle: 0
+    UpAirAngle: 0
+    DownAirAngle: 0
+    ForwardAirAngle: 0
+    Speed: 20
+    Lifetime: 3
+    Gravity: 0
+    AssistRange: 0
+    AssistMaxCorrection: 0
+  IsRanged: 1
+  AimAtOwnerTarget: 0

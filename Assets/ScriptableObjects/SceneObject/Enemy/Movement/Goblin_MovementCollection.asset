@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 580d20551596079489c17610c8e5b449, type: 3}
+  m_Name: Goblin_MovementCollection
+  m_EditorClassIdentifier: StatData::MovementDataCollection
+  MoveData: {fileID: 11400000, guid: f851337051793cf4d9c5062dd684a084, type: 2}
+  DashData: {fileID: 0}
+  AirMoveData: {fileID: 11400000, guid: 69ad812bb38469341a2f5b88d8908c5c, type: 2}
+  GroundedJumpData: {fileID: 11400000, guid: 46c424fe2d3624e4bbc1d1593c3d13ad, type: 2}
+  AirJumpData: {fileID: 0}
+  WallJumpData: {fileID: 0}
+  LedgeClimbData: {fileID: 11400000, guid: 930f1bdb62abb7448a6199e355f5f2c4, type: 2}
+  WallRunData: {fileID: 0}
+  ClimbData: {fileID: 0}

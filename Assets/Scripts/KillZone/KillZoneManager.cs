@@ -51,6 +51,13 @@ public class KillZoneManager : MonoBehaviour
     /// <summary>Whether ViewRect and the zones were set on the last FixedUpdate.</summary>
     public bool HasView => hasZones;
 
+    /// <summary>The Y below which any object is killed. False when there are no level bounds.</summary>
+    public bool TryGetLevelBottom(out float y)
+    {
+        y = levelBounds != null ? levelBounds.bounds.min.y - bottomMargin : 0f;
+        return levelBounds != null;
+    }
+
     private float leftX;
     private float rightX;
     private float topY;

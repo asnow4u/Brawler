@@ -136,11 +136,21 @@ internal sealed class SceneObjectEditor : Editor
             bool moveRightHeld = GUILayout.RepeatButton("Move Right");
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.BeginHorizontal();
+            bool moveUpHeld = GUILayout.RepeatButton("Move Up");
+            bool moveDownHeld = GUILayout.RepeatButton("Move Down");
+            EditorGUILayout.EndHorizontal();
+
             Vector2 desiredMovement = Vector2.zero;
             if (moveLeftHeld && !moveRightHeld)
-                desiredMovement = Vector2.left;
+                desiredMovement.x = -1f;
             else if (moveRightHeld && !moveLeftHeld)
-                desiredMovement = Vector2.right;
+                desiredMovement.x = 1f;
+
+            if (moveUpHeld && !moveDownHeld)
+                desiredMovement.y = 1f;
+            else if (moveDownHeld && !moveUpHeld)
+                desiredMovement.y = -1f;
 
             manualMovement = desiredMovement;
 

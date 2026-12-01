@@ -146,7 +146,13 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             EndDash();
 
         if (state > ActionState.Moving)
+        {
             CancelJump();
+
+            // NOTE: Attacking from a rope stays on the rope.
+            if (state != ActionState.Attacking)
+                ReleaseClimb();
+        }
     }
 
     private void OnGroundedStateChanged(GroundedState groundedState)
@@ -158,7 +164,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             airJumpsPerformed = 0;
 
             // NOTE: A pending jump squat continues through landing and launches from the ground.
-            if (!isJumpSquatPending)
+            if (!isJumpSquatPending && !isClimbing)
             {
                 EndJumpAnimation();
                 StartWaveLanding();
@@ -191,6 +197,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         CancelJump();
         EndFastFall();
         ClearCancelWindow();
+        ReleaseClimb();
 
         isLedgeClimbing = false;
         hasJumped = false;
@@ -344,6 +351,14 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             StartJump();
         }
 
+        //Climb
+        else if (climbAllowed)
+        {
+            SetCurrentMoveState(MovementState.Climb);
+            if (curMovementState == MovementState.Climb)
+                BeginClimb(climbCandidateRope);
+        }
+
         //Wall Run
         else if (wallRunAllowed)
         {
@@ -423,6 +438,14 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
             if (curMovementState == MovementState.AirJump)
                 StartJump();
         }
+
+        //Climb
+        else if (climbAllowed)
+        {
+            SetCurrentMoveState(MovementState.Climb);
+            if (curMovementState == MovementState.Climb)
+                BeginClimb(climbCandidateRope);
+        }
         
         //Ledge Climb
         else if (ledgeClimbAllowed)
@@ -456,7 +479,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
 
     protected override void ApplyGravity()
     {
-        if (isLedgeClimbing || isDashing || IsCountering)
+        if (isLedgeClimbing || isDashing || IsCountering || isClimbing)
             return;
 
         base.ApplyGravity();        
@@ -477,6 +500,14 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
 
     protected override void UpdateMovement()
     {
+        if (isClimbing)
+        {
+            UpdateClimbMovement();
+            UpdateJump();
+            UpdateBuffer();
+            return;
+        }
+
         UpdateFastFall();
 
         base.UpdateMovement(); 
@@ -723,6 +754,11 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         driftVelocityApplied = 0f;
         EndFastFall();
         ClearCancelWindow();
+        ReleaseClimb();
+
+        if (curMovementState == MovementState.Climb)
+            SetCurrentMoveState(MovementState.Null);
+
         base.OnRecievedHitStunKnockback(hitData);
     }
 

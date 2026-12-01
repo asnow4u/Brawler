@@ -20,10 +20,13 @@ public class EnhancementData : ScriptableObject
     public GameObject SpawnPrefab;
 
     [Tooltip("How the spawned prefab flies.")]
-    public TrajectoryData Trajectory;
+    public Trajectory Trajectory = new Trajectory();
 
     [Tooltip("Spawns something that travels to distant targets.")]
     public bool IsRanged;
+
+    [Tooltip("Aim assist corrects only toward the owner's aim target, flying the trajectory angle when there is none. Off corrects toward the nearest scene object.")]
+    public bool AimAtOwnerTarget;
 
     public bool IsValid()
     {
