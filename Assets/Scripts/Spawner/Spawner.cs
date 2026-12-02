@@ -38,6 +38,9 @@ public class Spawner : MonoBehaviour
     /// <summary>Fires once Max Deployed instances have been spawned and all of them have been killed.</summary>
     public event Action<Spawner> ClearedEvent;
 
+    /// <summary>Fires with each new instance right after it is spawned.</summary>
+    public event Action<SceneObject> SpawnedEvent;
+
     public bool AutoStart => autoStart;
     public int MaxDeployed => maxDeployed;
 
@@ -147,6 +150,8 @@ public class Spawner : MonoBehaviour
         SceneObject instance = Instantiate(prefab, transform.position, prefab.transform.rotation);
         instances.Add(instance.UniqueID, instance);
         deployedCount++;
+
+        SpawnedEvent?.Invoke(instance);
     }
 
     /// <summary>Fires ClearedEvent once Max Deployed instances have been spawned and none are alive or pending.</summary>

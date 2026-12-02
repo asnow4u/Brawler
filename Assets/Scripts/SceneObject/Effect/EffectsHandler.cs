@@ -22,7 +22,8 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         Hit = 1 << 3,
         Launch = 1 << 4,
         Impact = 1 << 5,
-        All = GuardShield | CounterBlast | WeaponTrail | Hit | Launch | Impact
+        Alert = 1 << 6,
+        All = GuardShield | CounterBlast | WeaponTrail | Hit | Launch | Impact | Alert
     }
 
     [Tooltip("Effect data for this scene object. Entries left empty are not set up.")]
@@ -35,6 +36,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     private IAttackHitBoxHandler attackHitBoxHandler;
     private IActionState actionState;
     private IEnvironmentImpact environmentImpact;
+    private IAlertable alertable;
     private new Rigidbody rigidbody;
 
     private Transform effectsRoot;
@@ -54,6 +56,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         attackHitBoxHandler = GetComponent<IAttackHitBoxHandler>();
         actionState = GetComponent<IActionState>();
         environmentImpact = GetComponent<IEnvironmentImpact>();
+        alertable = GetComponent<IAlertable>();
         rigidbody = GetComponent<Rigidbody>();
         propertyBlock = new MaterialPropertyBlock();
 
@@ -71,6 +74,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     {
         HideGuardShield();
         StopCounterBlast();
+        HideAlert();
     }
 
     private void OnDestroy()
@@ -90,6 +94,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if ((groups & EffectGroup.Hit) != 0) SetupHit();
         if ((groups & EffectGroup.Launch) != 0) SetupLaunch();
         if ((groups & EffectGroup.Impact) != 0) SetupImpact();
+        if ((groups & EffectGroup.Alert) != 0) SetupAlert();
     }
 
     private void TeardownEffects(EffectGroup groups)
@@ -100,6 +105,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if ((groups & EffectGroup.Hit) != 0) TeardownHit();
         if ((groups & EffectGroup.Launch) != 0) TeardownLaunch();
         if ((groups & EffectGroup.Impact) != 0) TeardownImpact();
+        if ((groups & EffectGroup.Alert) != 0) TeardownAlert();
     }
 
     #endregion
@@ -197,6 +203,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         UpdateGuardShield(deltaTime);
         UpdateCounterBlast(deltaTime);
         UpdateWeaponTrails(deltaTime);
+        UpdateAlert(deltaTime);
     }
 
     #endregion
@@ -211,6 +218,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     private HitEffectData subscribedHit;
     private LaunchEffectData subscribedLaunch;
     private ImpactEffectData subscribedImpact;
+    private AlertEffectData subscribedAlert;
 
     private void SubscribeToDataChanges()
     {
@@ -243,6 +251,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         subscribedHit = effectsData.Hit;
         subscribedLaunch = effectsData.Launch;
         subscribedImpact = effectsData.Impact;
+        subscribedAlert = effectsData.Alert;
 
         if (subscribedGuardShield != null)  subscribedGuardShield.OnChangedEvent  += OnGuardShieldDataChanged;
         if (subscribedCounterBlast != null) subscribedCounterBlast.OnChangedEvent += OnCounterBlastDataChanged;
@@ -250,6 +259,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if (subscribedHit != null)          subscribedHit.OnChangedEvent          += OnHitDataChanged;
         if (subscribedLaunch != null)       subscribedLaunch.OnChangedEvent       += OnLaunchDataChanged;
         if (subscribedImpact != null)       subscribedImpact.OnChangedEvent       += OnImpactDataChanged;
+        if (subscribedAlert != null)        subscribedAlert.OnChangedEvent        += OnAlertDataChanged;
         #endif
     }
 
@@ -262,6 +272,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         if (subscribedHit != null)          subscribedHit.OnChangedEvent          -= OnHitDataChanged;
         if (subscribedLaunch != null)       subscribedLaunch.OnChangedEvent       -= OnLaunchDataChanged;
         if (subscribedImpact != null)       subscribedImpact.OnChangedEvent       -= OnImpactDataChanged;
+        if (subscribedAlert != null)        subscribedAlert.OnChangedEvent        -= OnAlertDataChanged;
 
         subscribedGuardShield = null;
         subscribedCounterBlast = null;
@@ -269,6 +280,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
         subscribedHit = null;
         subscribedLaunch = null;
         subscribedImpact = null;
+        subscribedAlert = null;
         #endif
     }
 
@@ -288,6 +300,7 @@ public partial class EffectsHandler : MonoBehaviour, IEffects
     private void OnHitDataChanged()          => dirtyGroups |= EffectGroup.Hit;
     private void OnLaunchDataChanged()       => dirtyGroups |= EffectGroup.Launch;
     private void OnImpactDataChanged()       => dirtyGroups |= EffectGroup.Impact;
+    private void OnAlertDataChanged()        => dirtyGroups |= EffectGroup.Alert;
 
     /// <summary>Tears down and sets up every effect whose data changed since the last frame.</summary>
     private void RebuildDirtyEffects()

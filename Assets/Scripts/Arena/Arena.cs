@@ -7,7 +7,7 @@ using UnityEngine;
 /// Lowers the barrier once every spawner is cleared, then re-arms the trigger after the cooldown. Resets when the
 /// player is killed while locked: spawners are reset, the barrier is lowered and the trigger is re-armed.
 /// While locked, alerts every alertable scene object whose center is inside the barrier walls to the player's
-/// position each physics tick, ignoring their leash.
+/// position each physics tick, ignoring their leash. Instances its spawners spawn while locked are alerted on spawn.
 /// </summary>
 [RequireComponent(typeof(BoxCollider))]
 public class Arena : MonoBehaviour
@@ -73,6 +73,7 @@ public class Arena : MonoBehaviour
                 Debug.LogWarning($"Arena spawner {spawner.name} has no Max Deployed, so the arena never clears.", spawner);
 
             spawner.ClearedEvent += OnSpawnerCleared;
+            spawner.SpawnedEvent += OnSpawned;
         }
     }
 
@@ -83,8 +84,11 @@ public class Arena : MonoBehaviour
 
         foreach (Spawner spawner in spawners)
         {
-            if (spawner != null)
-                spawner.ClearedEvent -= OnSpawnerCleared;
+            if (spawner == null)
+                continue;
+
+            spawner.ClearedEvent -= OnSpawnerCleared;
+            spawner.SpawnedEvent -= OnSpawned;
         }
     }
 
@@ -239,6 +243,16 @@ public class Arena : MonoBehaviour
 
             alertable.Alert(playerPosition, true);
         }
+    }
+
+    /// <summary>Alerts a newly spawned instance to the player's position while locked.</summary>
+    private void OnSpawned(SceneObject instance)
+    {
+        if (curState != ArenaState.Locked || lockedPlayer == null)
+            return;
+
+        if (instance.TryGetComponent(out IAlertable alertable))
+            alertable.Alert(lockedPlayer.Bounds.center, true);
     }
 
     /// <summary>The trigger bounds expanded by the barrier padding, with at least the minimum alert depth.</summary>

@@ -6,6 +6,8 @@ internal class EnemyCooldownData : ScriptableObject
 {
     [Tooltip("Started when the enemy engages the player.")]
     [SerializeField] private Cooldown engage = new Cooldown(0.5f, 0.3f);
+    [Tooltip("How long the enemy holds still after becoming alert from Idle or Returning.")]
+    [SerializeField] private Cooldown alertPause = new Cooldown(0.5f, 0.15f);
     [Tooltip("Started when the enemy lands.")]
     [SerializeField] private Cooldown landing = new Cooldown(0.4f, 0.2f);
     [Tooltip("Started when the enemy leaves hitstun.")]
@@ -18,6 +20,7 @@ internal class EnemyCooldownData : ScriptableObject
     [SerializeField] private Cooldown attack = new Cooldown(1.5f, 0.5f);
 
     public Cooldown Engage => engage;
+    public Cooldown AlertPause => alertPause;
     public Cooldown Landing => landing;
     public Cooldown HitStunEnd => hitStunEnd;
     public Cooldown StaggerEnd => staggerEnd;

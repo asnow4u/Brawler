@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,6 +9,9 @@ using UnityEngine;
 ///
 /// Broadcasting: alerts every other alertable scene object within the broadcast radius to the player's
 /// position, respecting their leash. Unaffected by the environment.
+///
+/// Alert reaction: fires AlertedEvent and holds still facing the player for the alert pause. Entering
+/// hitstun ends the pause.
 /// </summary>
 internal abstract partial class Enemy
 {
@@ -21,10 +25,16 @@ internal abstract partial class Enemy
     private readonly Collider[] broadcastHits = new Collider[32];
     private readonly HashSet<IAlertable> broadcastTargets = new HashSet<IAlertable>();
 
+    private float alertPauseEndTime;
+
+    public event Action AlertedEvent;
+
     /// <summary>Whether an alert was received within the last physics tick and applies to this enemy.</summary>
     private bool HasActiveAlert =>
         Time.fixedTime - lastAlertTime <= Time.fixedDeltaTime * AlertTickTolerance &&
         (alertIgnoresLeash || IsWithinOfHome(alertPosition, disengageRadius));
+
+    private bool IsAlertPaused => Time.time < alertPauseEndTime;
 
 
     private void InitializeAlert()
@@ -70,4 +80,30 @@ internal abstract partial class Enemy
             alertable.Alert(playerPosition, false);
         }
     }
+
+
+    #region Reaction
+
+    /// <summary>Starts the alert pause and fires AlertedEvent.</summary>
+    private void StartAlertReaction()
+    {
+        alertPauseEndTime = Time.time + (cooldownData?.AlertPause?.Roll() ?? 0f);
+        AlertedEvent?.Invoke();
+    }
+
+    private void EndAlertPause()
+    {
+        alertPauseEndTime = 0f;
+    }
+
+    /// <summary>Holds still facing the player's last known position.</summary>
+    private void HoldAlertPause()
+    {
+        StopMoving();
+
+        if (!IsFacing(lastKnownPlayerPosition))
+            FaceToward(lastKnownPlayerPosition);
+    }
+
+    #endregion
 }

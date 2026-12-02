@@ -16,6 +16,8 @@ public class EffectsDataCollection : ScriptableObject
     public LaunchEffectData Launch;
     [Tooltip("Particles played where a hitstun bounce, splat or tech meets the environment. Requires an IEnvironmentImpact.")]
     public ImpactEffectData Impact;
+    [Tooltip("Marker shown above the object when it becomes alert to the player. Requires an IAlertable.")]
+    public AlertEffectData Alert;
 
     #region Editor Updating
 

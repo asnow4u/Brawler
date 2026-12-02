@@ -147,7 +147,7 @@ Transform:
   m_GameObject: {fileID: 110857744}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 12.3737, y: 4.45, z: 0}
+  m_LocalPosition: {x: 12.3737, y: 7.1000004, z: 0}
   m_LocalScale: {x: 13.353746, y: 0.91900975, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -261,7 +261,7 @@ Transform:
   m_GameObject: {fileID: 125076949}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -10.6765, y: 4.45, z: 0}
+  m_LocalPosition: {x: -10.6765, y: 7.1, z: 0}
   m_LocalScale: {x: 12.159666, y: 0.8145378, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -629,7 +629,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &337634754
 Transform:
   m_ObjectHideFlags: 0
@@ -789,7 +789,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &482891733
 MonoBehaviour:
   m_ObjectHideFlags: 0

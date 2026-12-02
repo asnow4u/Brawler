@@ -11,6 +11,9 @@ using UnityEngine;
 /// While alerted without sight it moves toward the alerted position. An alert that ignores the leash
 /// also lets sight engage at any range. While engaged it broadcasts the player's position to every
 /// alertable scene object within its broadcast radius.
+///
+/// Becoming engaged or alerted from Idle or Returning starts the alert reaction, unless an alert that
+/// ignores the leash is active.
 /// </summary>
 internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
 {
@@ -180,6 +183,7 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
 
         if (inHitStun && !wasInHitStun)
         {
+            EndAlertPause();
             BeginSearch(transform.position);
             OnHitStunStarted();
         }
@@ -194,17 +198,18 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
     private void UpdateState()
     {
         bool alerted = HasActiveAlert;
+        bool leashIgnored = alerted && alertIgnoresLeash;
 
-        if (CanEngagePlayer(alerted && alertIgnoresLeash))
+        if (CanEngagePlayer(leashIgnored))
         {
-            EnterAware(EnemyState.Engaged);
+            EnterAware(EnemyState.Engaged, leashIgnored);
             lastKnownPlayerPosition = player.Bounds.center;
             return;
         }
 
         if (alerted)
         {
-            EnterAware(EnemyState.Alerted);
+            EnterAware(EnemyState.Alerted, leashIgnored);
             lastKnownPlayerPosition = alertPosition;
             return;
         }
@@ -219,11 +224,17 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
             UpdateSearch();
     }
 
-    /// <summary>Enters an aware state, starting the engage cooldown when coming from an unaware one.</summary>
-    private void EnterAware(EnemyState awareState)
+    /// <summary>
+    /// Enters an aware state, starting the engage cooldown when coming from an unaware one. Coming from
+    /// Idle or Returning without an alert that ignores the leash also starts the alert reaction.
+    /// </summary>
+    private void EnterAware(EnemyState awareState, bool leashIgnored)
     {
         if (!IsAware)
             OnEngageStarted();
+
+        if (!leashIgnored && (state == EnemyState.Idle || state == EnemyState.Returning))
+            StartAlertReaction();
 
         waitingAtLastKnown = false;
         state = awareState;
@@ -255,6 +266,12 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
 
     private void ApplyState()
     {
+        if (IsAware && IsAlertPaused)
+        {
+            HoldAlertPause();
+            return;
+        }
+
         switch (state)
         {
             case EnemyState.Engaged:
