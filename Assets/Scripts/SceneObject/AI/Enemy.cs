@@ -9,7 +9,8 @@ using UnityEngine;
 /// of its home. With Home Mode None both radii are measured from the enemy and it stops where it is.
 ///
 /// While alerted without sight it moves toward the alerted position. An alert that ignores the leash
-/// also lets sight engage at any range.
+/// also lets sight engage at any range. While engaged it broadcasts the player's position to every
+/// alertable scene object within its broadcast radius.
 /// </summary>
 internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
 {
@@ -19,6 +20,7 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
     private static readonly Color DisengageColor = new Color(1f, 0.5f, 0f);
     private static readonly Color SearchColor = new Color(1f, 0.6f, 0f);
     private static readonly Color AlertedColor = Color.magenta;
+    private static readonly Color BroadcastColor = new Color(1f, 0f, 1f, 0.35f);
 
     [Header("Home")]
     [SerializeField] private EnemyHomeMode homeMode = EnemyHomeMode.Post;
@@ -30,6 +32,9 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
     [SerializeField] private float engageRadius = 12f;
     [Tooltip("Distance from home at which a chase is released, in world units.")]
     [SerializeField] private float disengageRadius = 18f;
+    [Tooltip("Distance from the enemy within which it alerts others to the player while engaged, in world units. 0 disables broadcasting.")]
+    [Min(0f)]
+    [SerializeField] private float broadcastRadius = 22f;
     [Tooltip("How long the enemy waits at the player's last known position before returning, in seconds.")]
     [SerializeField] private float searchWaitDuration = 1f;
     [Tooltip("Layers that block sight.")]
@@ -89,6 +94,7 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
         attack = GetComponent<IAttack>();
 
         InitializeRecovery();
+        InitializeAlert();
 
         home = CreateHome();
     }
@@ -143,6 +149,9 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
             CheckForHit();
             UpdateState();
             ApplyState();
+
+            if (state == EnemyState.Engaged)
+                Broadcast();
         }
 
         if (CanNavigate)
@@ -513,6 +522,9 @@ internal abstract partial class Enemy : SceneObject, IAimTarget, IAlertable
     {
         Gizmos.color = EngageColor;
         Gizmos.DrawWireSphere(transform.position, engageRadius);
+
+        Gizmos.color = BroadcastColor;
+        Gizmos.DrawWireSphere(transform.position, broadcastRadius);
 
         IEnemyHome gizmoHome = home ?? CreateHome();
 
