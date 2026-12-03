@@ -1,8 +1,12 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// Owns the nav grid, links and navigator for a level section. The grid starts at this transform
 /// and extends up and right by levelSize.
+///
+/// Climbables inside the bounds are linked after each bake, and linked or unlinked as they are enabled,
+/// disabled or change shape while the graph is baked.
 /// </summary>
 public class LevelNavGraph : MonoBehaviour
 {
@@ -26,15 +30,26 @@ public class LevelNavGraph : MonoBehaviour
     [SerializeField] private float maxClearance = 8f;
     [SerializeField] private bool bakeOnStart = true;
 
-    [Header("Climb Links")]
-    [Tooltip("Distance past the ledge lip where a climb ends, in world units.")]
-    [SerializeField] private float climbStandOffset = 0.5f;
+    [Header("Ledge Climb Links")]
+    [Tooltip("Distance past the ledge lip where a ledge climb ends, in world units.")]
+    [FormerlySerializedAs("climbStandOffset")]
+    [SerializeField] private float ledgeClimbStandOffset = 0.5f;
     [Tooltip("Distance to search for ground when resolving link endpoints and positions, in world units.")]
     [SerializeField] private float linkSnapRadius = 4f;
-    [Tooltip("Cost multiplier for climb links.")]
-    [SerializeField] private float climbCostMultiplier = 1.5f;
-    [Tooltip("Log each climb edge as it is linked or rejected.")]
-    [SerializeField] private bool logClimbLinkBaking = false;
+    [Tooltip("Cost multiplier for ledge climb links.")]
+    [FormerlySerializedAs("climbCostMultiplier")]
+    [SerializeField] private float ledgeClimbCostMultiplier = 1.5f;
+    [Tooltip("Log each ledge climb edge as it is linked or rejected.")]
+    [FormerlySerializedAs("logClimbLinkBaking")]
+    [SerializeField] private bool logLedgeClimbLinkBaking = false;
+
+    [Header("Climbable Links")]
+    [Tooltip("Spacing between sampled heights and landing columns for hopping off a climbable, in world units.")]
+    [SerializeField] private float climbableSampleInterval = 1f;
+    [Tooltip("Horizontal distance from a climbable searched for a surface beside its top, in world units.")]
+    [SerializeField] private float climbableTopReach = 1.25f;
+    [Tooltip("Cost multiplier for the distance climbed along a climbable.")]
+    [SerializeField] private float climbableCostMultiplier = 1.5f;
 
     [Header("Jump and Fall Links")]
     [Tooltip("Maximum horizontal span of a jump or fall link, in world units.")]
@@ -91,6 +106,20 @@ public class LevelNavGraph : MonoBehaviour
         environmentMask = LayerMask.GetMask("Environment");
     }
 
+    private void OnEnable()
+    {
+        Climbable.EnabledEvent += OnClimbableEnabled;
+        Climbable.DisabledEvent += OnClimbableDisabled;
+        Climbable.ChangedEvent += OnClimbableChanged;
+    }
+
+    private void OnDisable()
+    {
+        Climbable.EnabledEvent -= OnClimbableEnabled;
+        Climbable.DisabledEvent -= OnClimbableDisabled;
+        Climbable.ChangedEvent -= OnClimbableChanged;
+    }
+
     private void Start()
     {
         if (bakeOnStart)
@@ -130,7 +159,7 @@ public class LevelNavGraph : MonoBehaviour
     {
         links.Clear();
 
-        NavClimbLinkBaker.Bake(grid, links, climbStandOffset, linkSnapRadius, climbCostMultiplier, logClimbLinkBaking);
+        NavLedgeClimbLinkBaker.Bake(grid, links, ledgeClimbStandOffset, linkSnapRadius, ledgeClimbCostMultiplier, logLedgeClimbLinkBaking);
 
         NavJumpLinkBaker.Settings jumpSettings = new NavJumpLinkBaker.Settings
         {
@@ -146,8 +175,54 @@ public class LevelNavGraph : MonoBehaviour
 
         NavJumpLinkBaker.Bake(grid, links, jumpSettings, logJumpLinkBaking);
 
-        Debug.Log($"{name}: {links.CountOfType(NavLinkType.Climb)} climb links, {links.CountOfType(NavLinkType.Jump)} jump links, " +
-                  $"{links.CountOfType(NavLinkType.Fall)} fall links baked.", this);
+        for (int i = 0; i < Climbable.Active.Count; i++)
+            LinkClimbable(Climbable.Active[i]);
+
+        Debug.Log($"{name}: {links.CountOfType(NavLinkType.LedgeClimb)} ledge climb links, {links.CountOfType(NavLinkType.Jump)} jump links, " +
+                  $"{links.CountOfType(NavLinkType.Fall)} fall links, {links.CountOfType(NavLinkType.Climbable)} climbable links baked.", this);
+    }
+
+    #endregion
+
+
+    #region Climbables
+
+    private void OnClimbableEnabled(Climbable climbable)
+    {
+        if (IsBaked)
+            LinkClimbable(climbable);
+    }
+
+    private void OnClimbableDisabled(Climbable climbable)
+    {
+        links.RemoveOwned(climbable);
+    }
+
+    private void OnClimbableChanged(Climbable climbable)
+    {
+        links.RemoveOwned(climbable);
+
+        if (IsBaked)
+            LinkClimbable(climbable);
+    }
+
+    /// <summary>Adds the climbable's links when it is inside the level bounds.</summary>
+    private void LinkClimbable(Climbable climbable)
+    {
+        if (climbable == null || !Contains(new Vector3(climbable.X, (climbable.Top + climbable.Bottom) * 0.5f, 0f)))
+            return;
+
+        NavClimbableLinkBuilder.Settings settings = new NavClimbableLinkBuilder.Settings
+        {
+            MaxReach = maxJumpReach,
+            MaxRise = maxJumpRise,
+            MaxDrop = maxJumpDrop,
+            SampleInterval = climbableSampleInterval,
+            TopReach = climbableTopReach,
+            CostMultiplier = climbableCostMultiplier,
+        };
+
+        NavClimbableLinkBuilder.Build(grid, links, climbable, settings);
     }
 
     #endregion
@@ -208,7 +283,7 @@ public class LevelNavGraph : MonoBehaviour
             Gizmos.color = NavLinkColors.For(link.Type);
             Gizmos.DrawLine(from, to);
 
-            if (link.Type == NavLinkType.Climb)
+            if (link.Type == NavLinkType.LedgeClimb)
                 Gizmos.DrawWireSphere(to, grid.Spacing * 0.8f);
         }
     }

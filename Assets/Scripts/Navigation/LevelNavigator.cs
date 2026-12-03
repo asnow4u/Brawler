@@ -4,6 +4,7 @@ using UnityEngine;
 /// <summary>
 /// A* over ground cells. Walk neighbors come from same-row adjacency; all other links come from the
 /// link table, filtered by the agent's profile. Search state is stamped per query rather than cleared.
+/// A search can have several goals and ends at the nearest one reached.
 /// </summary>
 public class LevelNavigator
 {
@@ -22,9 +23,14 @@ public class LevelNavigator
     private readonly float[] gScore;
     private readonly int[] cameFrom;
     private readonly NavLinkType[] cameFromType;
+    private readonly NavClimbRoute[] cameFromRoute;
     private readonly int[] openStamp;
     private readonly int[] closedStamp;
+    private readonly int[] goalStamp;
     private int currentStamp;
+
+    private readonly List<Vector3> heuristicTargets = new List<Vector3>();
+    private readonly Dictionary<int, NavClimbRoute> entryRoutes = new Dictionary<int, NavClimbRoute>();
 
     private readonly MinHeap open = new MinHeap(256);
 
@@ -39,8 +45,10 @@ public class LevelNavigator
         gScore = new float[count];
         cameFrom = new int[count];
         cameFromType = new NavLinkType[count];
+        cameFromRoute = new NavClimbRoute[count];
         openStamp = new int[count];
         closedStamp = new int[count];
+        goalStamp = new int[count];
     }
 
 
@@ -60,34 +68,16 @@ public class LevelNavigator
         if (startNode == goalNode)
             return false;
 
-        currentStamp++;
-        open.Clear();
+        BeginSearch();
+        MarkGoal(goalNode);
 
-        gScore[startNode] = 0f;
-        cameFrom[startNode] = -1;
-        openStamp[startNode] = currentStamp;
-        open.Push(startNode, Heuristic(startNode, goalNode));
+        int reached = Search(startNode, profile);
 
-        while (open.Count > 0)
-        {
-            int current = open.Pop();
+        if (reached < 0)
+            return false;
 
-            if (closedStamp[current] == currentStamp)
-                continue;
-
-            closedStamp[current] = currentStamp;
-
-            if (current == goalNode)
-            {
-                BuildPath(startNode, goalNode, path);
-                return true;
-            }
-
-            ExpandWalk(current, goalNode, profile);
-            ExpandLinks(current, goalNode, profile);
-        }
-
-        return false;
+        BuildPath(startNode, reached, path);
+        return true;
     }
 
     /// <summary>
@@ -105,7 +95,131 @@ public class LevelNavigator
         return TryFindPath(start, destination, profile, scratch);
     }
 
-    private void ExpandWalk(int current, int goalNode, NavAgentProfile profile)
+    /// <summary>
+    /// Fills path with a route from start to the nearest way onto the climbable whose links were added by the
+    /// owner, ending with a Climbable segment that gets onto it, climbs to the center height and holds there.
+    /// False when the agent cannot hold at that height, or no way onto it can be reached.
+    /// </summary>
+    public bool TryFindPathToClimbable(Vector3 start, object owner, float centerY, NavAgentProfile profile, NavPath path)
+    {
+        path.Clear();
+
+        if (!profile.CanUseClimbable || !links.TryGetOwned(owner, out List<NavLink> owned) || owned.Count == 0)
+            return false;
+
+        if (!CanHoldOnClimbable(owned[0].Route, centerY, profile))
+            return false;
+
+        if (!TryResolveNode(start, out int startNode))
+            return false;
+
+        BeginSearch();
+        entryRoutes.Clear();
+
+        for (int i = 0; i < owned.Count; i++)
+        {
+            NavClimbRoute route = owned[i].Route;
+            int entryNode = owned[i].FromNode;
+
+            if (route == null || !CanEnterClimbable(route, profile) || !FitsAgent(entryNode, profile))
+                continue;
+
+            if (entryRoutes.TryGetValue(entryNode, out NavClimbRoute existing))
+            {
+                // Grabbing from below is preferred over jumping from the same spot.
+                if (existing.Entry == NavClimbEntry.Bottom || route.Entry != NavClimbEntry.Bottom)
+                    continue;
+            }
+            else
+            {
+                MarkGoal(entryNode);
+            }
+
+            entryRoutes[entryNode] = route;
+        }
+
+        if (entryRoutes.Count == 0)
+            return false;
+
+        int reached = Search(startNode, profile);
+
+        if (reached < 0)
+            return false;
+
+        BuildPath(startNode, reached, path);
+
+        NavClimbRoute entry = entryRoutes[reached];
+        float holdFeetY = centerY - profile.Height * 0.5f;
+
+        NavClimbRoute hold = new NavClimbRoute
+        {
+            X = entry.X,
+            Top = entry.Top,
+            Bottom = entry.Bottom,
+            Entry = entry.Entry,
+            EntrySurfaceY = entry.EntrySurfaceY,
+            EntryDx = entry.EntryDx,
+            Exit = NavClimbExit.Hold,
+            ExitFeetY = holdFeetY,
+            ExitSurfaceY = holdFeetY,
+        };
+
+        path.Segments.Add(new NavSegment
+        {
+            Type = NavLinkType.Climbable,
+            FromNode = reached,
+            ToNode = reached,
+            FromPosition = grid.NodePosition(reached),
+            ToPosition = new Vector3(entry.X, centerY, 0f),
+            Route = hold,
+        });
+
+        return true;
+    }
+
+    /// <summary>Starts a new search: fresh stamps, an empty open set and no goals.</summary>
+    private void BeginSearch()
+    {
+        currentStamp++;
+        open.Clear();
+        heuristicTargets.Clear();
+    }
+
+    /// <summary>Marks a node as a goal of the current search.</summary>
+    private void MarkGoal(int node)
+    {
+        goalStamp[node] = currentStamp;
+        heuristicTargets.Add(grid.NodePosition(node));
+    }
+
+    /// <summary>A* from the start to the nearest goal of the current search. The goal reached, or -1.</summary>
+    private int Search(int startNode, NavAgentProfile profile)
+    {
+        gScore[startNode] = 0f;
+        cameFrom[startNode] = -1;
+        openStamp[startNode] = currentStamp;
+        open.Push(startNode, Heuristic(startNode));
+
+        while (open.Count > 0)
+        {
+            int current = open.Pop();
+
+            if (closedStamp[current] == currentStamp)
+                continue;
+
+            closedStamp[current] = currentStamp;
+
+            if (goalStamp[current] == currentStamp)
+                return current;
+
+            ExpandWalk(current, profile);
+            ExpandLinks(current, profile);
+        }
+
+        return -1;
+    }
+
+    private void ExpandWalk(int current, NavAgentProfile profile)
     {
         if (!profile.CanWalk)
             return;
@@ -113,19 +227,19 @@ public class LevelNavigator
         int column = grid.ColumnOf(current);
         int row = grid.RowOf(current);
 
-        TryRelaxWalk(current, column - 1, row, goalNode, profile);
-        TryRelaxWalk(current, column + 1, row, goalNode, profile);
+        TryRelaxWalk(current, column - 1, row, profile);
+        TryRelaxWalk(current, column + 1, row, profile);
     }
 
-    private void TryRelaxWalk(int current, int column, int row, int goalNode, NavAgentProfile profile)
+    private void TryRelaxWalk(int current, int column, int row, NavAgentProfile profile)
     {
         if (!grid.IsGroundInBounds(column, row))
             return;
 
-        Relax(current, grid.Index(column, row), NavLinkType.Walk, grid.Spacing, goalNode, profile);
+        Relax(current, grid.Index(column, row), NavLinkType.Walk, null, grid.Spacing, profile);
     }
 
-    private void ExpandLinks(int current, int goalNode, NavAgentProfile profile)
+    private void ExpandLinks(int current, NavAgentProfile profile)
     {
         if (!links.TryGetLinks(current, out List<NavLink> nodeLinks))
             return;
@@ -137,11 +251,11 @@ public class LevelNavigator
             if (!CanTraverse(link, profile))
                 continue;
 
-            Relax(current, link.ToNode, link.Type, link.Cost, goalNode, profile);
+            Relax(current, link.ToNode, link.Type, link.Route, link.Cost, profile);
         }
     }
 
-    private void Relax(int current, int neighbor, NavLinkType type, float cost, int goalNode, NavAgentProfile profile)
+    private void Relax(int current, int neighbor, NavLinkType type, NavClimbRoute route, float cost, NavAgentProfile profile)
     {
         if (closedStamp[neighbor] == currentStamp)
             return;
@@ -157,14 +271,22 @@ public class LevelNavigator
         gScore[neighbor] = tentative;
         cameFrom[neighbor] = current;
         cameFromType[neighbor] = type;
+        cameFromRoute[neighbor] = route;
         openStamp[neighbor] = currentStamp;
 
-        open.Push(neighbor, tentative + Heuristic(neighbor, goalNode));
+        open.Push(neighbor, tentative + Heuristic(neighbor));
     }
 
-    private float Heuristic(int node, int goalNode)
+    /// <summary>Distance to the nearest goal of the current search.</summary>
+    private float Heuristic(int node)
     {
-        return Vector3.Distance(grid.NodePosition(node), grid.NodePosition(goalNode));
+        Vector3 position = grid.NodePosition(node);
+        float nearest = float.PositiveInfinity;
+
+        for (int i = 0; i < heuristicTargets.Count; i++)
+            nearest = Mathf.Min(nearest, Vector3.Distance(position, heuristicTargets[i]));
+
+        return nearest;
     }
 
     #endregion
@@ -202,8 +324,11 @@ public class LevelNavigator
     {
         switch (link.Type)
         {
-            case NavLinkType.Climb:
-                return profile.CanClimb && link.RiseHeight <= profile.ClimbLimit;
+            case NavLinkType.LedgeClimb:
+                return profile.CanLedgeClimb && link.RiseHeight <= profile.LedgeClimbLimit;
+
+            case NavLinkType.Climbable:
+                return CanTraverseClimbable(link.Route, profile);
 
             case NavLinkType.Jump:
                 return CanTraverseJump(link, profile);
@@ -226,6 +351,71 @@ public class LevelNavigator
             return false;
 
         return link.RequiredApex <= 0f || profile.Airborne.ApexHeight >= link.RequiredApex + JumpApexMargin;
+    }
+
+    /// <summary>Whether the agent can get onto the climbable, climb to where it gets off, and get off.</summary>
+    private static bool CanTraverseClimbable(NavClimbRoute route, NavAgentProfile profile)
+    {
+        if (route == null || !profile.CanUseClimbable)
+            return false;
+
+        return CanEnterClimbable(route, profile) && CanExitClimbable(route, profile);
+    }
+
+    private static bool CanEnterClimbable(NavClimbRoute route, NavAgentProfile profile)
+    {
+        float height = profile.Height;
+
+        switch (route.Entry)
+        {
+            case NavClimbEntry.Bottom:
+                return route.Bottom < route.EntrySurfaceY + height - NavClimbRoute.GrabMargin;
+
+            case NavClimbEntry.Jump:
+                if (!profile.CanJump)
+                    return false;
+
+                float grabFeetY = route.JumpGrabFeetY(height);
+                return profile.Airborne.CanJumpTo(route.EntryDx, grabFeetY - route.EntrySurfaceY);
+
+            default:
+                return route.EntrySurfaceY <= route.Top + height * 0.5f - NavClimbRoute.GrabMargin;
+        }
+    }
+
+    /// <summary>Whether the agent can hold on the climbable with its center at the given height.</summary>
+    private static bool CanHoldOnClimbable(NavClimbRoute route, float centerY, NavAgentProfile profile)
+    {
+        if (route == null)
+            return false;
+
+        float halfHeight = profile.Height * 0.5f;
+
+        return centerY <= route.Top && centerY + halfHeight >= route.Bottom + NavClimbRoute.GrabMargin;
+    }
+
+    private static bool CanExitClimbable(NavClimbRoute route, NavAgentProfile profile)
+    {
+        float height = profile.Height;
+
+        switch (route.Exit)
+        {
+            case NavClimbExit.Hop:
+                if (route.HopExitCenterY(height) > route.Top)
+                    return false;
+
+                if (route.ExitFeetY + height < route.Bottom + NavClimbRoute.GrabMargin)
+                    return false;
+
+                return profile.HopEnvelope.CanJumpTo(route.ExitDx, route.ExitSurfaceY - route.ExitFeetY);
+
+            case NavClimbExit.Top:
+                return profile.CanLedgeClimb &&
+                       route.ExitSurfaceY <= route.Top + height * NavClimbRoute.TopExitAboveFraction;
+
+            default:
+                return true;
+        }
     }
 
     #endregion
@@ -260,6 +450,7 @@ public class LevelNavigator
                 ToNode = node,
                 FromPosition = grid.NodePosition(previous),
                 ToPosition = grid.NodePosition(node),
+                Route = cameFromRoute[node],
             });
 
             node = previous;

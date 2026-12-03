@@ -2,9 +2,13 @@ using UnityEngine;
 
 /// <summary>
 /// Follows a path from the LevelNavGraph and returns a NavIntent each tick.
-///   Walk, Climb - hold direction to the segment end.
-///   Jump        - approach the launch point, hold jump through the arc, steer in the air.
-///   Fall        - walk off the ledge, steer in the air once below it.
+///   Walk, LedgeClimb - hold direction to the segment end.
+///   Jump             - approach the launch point, hold jump through the arc, steer in the air.
+///   Fall             - walk off the ledge, steer in the air once below it.
+///   Climbable        - get onto the climbable, climb to where the route gets off, then get off onto
+///                      the landing, or hold there when the destination is on the climbable.
+/// While climbing on any other segment it climbs down. A path is rebuilt when the graph's links change,
+/// once the agent is on the ground and not partway through a traversal.
 /// </summary>
 public class NavAgent : MonoBehaviour
 {
@@ -55,9 +59,17 @@ public class NavAgent : MonoBehaviour
     [Tooltip("Depth below the agent the jump boundary is drawn to, in world units.")]
     [SerializeField] private float envelopeDropDepth = 8f;
 
+    // Distance from a climbable's X that counts as lined up with it, in world units.
+    private const float ClimbableAlignTolerance = 0.15f;
+    // Vertical distance from the height to climb to that counts as reaching it, in world units.
+    private const float ClimbHeightTolerance = 0.15f;
+    // Distance from a climbable's X within which the agent counts as being on that climbable, in world units.
+    private const float OnClimbableTolerance = 0.3f;
+
     // Components
     private IActionState actionState;
     private IStats statHandler;
+    private IMovementAction movementAction;
     private Collider ownCollider;
     private Rigidbody body;
 
@@ -67,9 +79,14 @@ public class NavAgent : MonoBehaviour
     // Destination and path
     private Vector3 destination;
     private bool hasDestination;
+
+    // Set when the destination is on a climbable: its link owner and the center height to hold at.
+    private object climbDestinationOwner;
+    private float climbDestinationCenterY;
     private readonly NavPath path = new NavPath();
     private readonly NavPath reachCheckPath = new NavPath();
     private int segmentIndex;
+    private int pathLinksVersion;
 
     // Set when the final segment completes. Cleared when the destination changes, on hitstun, or when pushed away.
     private bool arrived;
@@ -84,6 +101,10 @@ public class NavAgent : MonoBehaviour
     private TraversalPhase phase;
     private bool runningLaunch;
 
+    // Climbable execution
+    private enum ClimbPhase { Approach, Airborne, Climbing, Exiting }
+    private ClimbPhase climbPhase;
+
     // Stuck detection
     private float lastProgressTime;
     private Vector3 lastProgressPosition;
@@ -97,6 +118,9 @@ public class NavAgent : MonoBehaviour
     public bool HasPath => path.IsValid && segmentIndex < path.Count;
     public bool HasArrived => arrived;
     public bool GaveUp => givenUp;
+
+    /// <summary>Whether the current segment gets onto, climbs, or gets off a climbable.</summary>
+    public bool IsTraversingClimbable => HasPath && path[segmentIndex].Type == NavLinkType.Climbable;
 
     /// <summary>Whether this agent has a route to a position. Does not change the current destination or path.</summary>
     public bool CanReach(Vector3 worldPosition)
@@ -143,12 +167,49 @@ public class NavAgent : MonoBehaviour
     /// <summary>Sets the destination. Moves shorter than destinationMoveThreshold keep the current path.</summary>
     public void SetDestination(Vector3 worldPosition)
     {
-        if (hasDestination && (worldPosition - destination).sqrMagnitude < destinationMoveThreshold * destinationMoveThreshold)
+        if (hasDestination && climbDestinationOwner == null &&
+            (worldPosition - destination).sqrMagnitude < destinationMoveThreshold * destinationMoveThreshold)
         {
             destination = worldPosition;
             return;
         }
 
+        climbDestinationOwner = null;
+        StartNewDestination(worldPosition);
+    }
+
+    /// <summary>
+    /// Sets a destination on a climbable: onto the climbable whose links the owner added, at a center height,
+    /// holding there once reached. Height changes within the climb height tolerance keep the current path.
+    /// </summary>
+    public void SetClimbableDestination(object owner, float x, float centerY)
+    {
+        if (hasDestination && climbDestinationOwner == owner &&
+            Mathf.Abs(centerY - climbDestinationCenterY) <= ClimbHeightTolerance)
+            return;
+
+        climbDestinationOwner = owner;
+        climbDestinationCenterY = centerY;
+        StartNewDestination(new Vector3(x, centerY, 0f));
+    }
+
+    /// <summary>
+    /// Whether this agent can get onto the climbable whose links the owner added and hold at a center height.
+    /// Does not change the current destination or path.
+    /// </summary>
+    public bool CanReachClimbable(object owner, float x, float centerY)
+    {
+        if (navGraph == null || navGraph.Navigator == null || curMovementData == null)
+            return false;
+
+        if (IsClimbingAt(x))
+            return true;
+
+        return navGraph.Navigator.TryFindPathToClimbable(transform.position, owner, centerY, profile, reachCheckPath);
+    }
+
+    private void StartNewDestination(Vector3 worldPosition)
+    {
         destination = worldPosition;
         hasDestination = true;
         givenUp = false;
@@ -183,6 +244,9 @@ public class NavAgent : MonoBehaviour
         if (navGraph == null || navGraph.Navigator == null || curMovementData == null || !hasDestination || givenUp)
             return intent;
 
+        if (HasPath && navGraph.Links.Version != pathLinksVersion && CanReplanNow())
+            ClearPath();
+
         // Once arrived, stays put unless moved more than twice the destination tolerance away.
         if (arrived)
         {
@@ -209,6 +273,7 @@ public class NavAgent : MonoBehaviour
     {
         actionState = GetComponent<IActionState>();
         statHandler = GetComponent<IStats>();
+        movementAction = GetComponent<IMovementAction>();
         ownCollider = GetComponent<Collider>();
         body = GetComponent<Rigidbody>();
 
@@ -267,13 +332,16 @@ public class NavAgent : MonoBehaviour
         if (curMovementData == null)
         {
             profile.CanWalk = false;
-            profile.CanClimb = false;
+            profile.CanLedgeClimb = false;
+            profile.CanUseClimbable = false;
             return;
         }
 
         profile.CanWalk = curMovementData.GroundedMovementValid;
-        profile.CanClimb = curMovementData.LedgeClimbValid;
+        profile.CanLedgeClimb = curMovementData.LedgeClimbValid;
         profile.HasGroundJump = curMovementData.GroundedJumpValid;
+        profile.CanUseClimbable = curMovementData.ClimbValid;
+        profile.ClimbJumpOffVelocity = curMovementData.ClimbJumpOffVelocity;
 
         profile.Airborne = new AirborneEnvelope
         {
@@ -305,15 +373,17 @@ public class NavAgent : MonoBehaviour
 
         nextPlanAllowedTime = Time.time + replanCooldown;
 
-        if (navGraph.Navigator.TryFindPath(transform.position, destination, profile, path))
+        if (TryFindPathToDestination())
         {
             segmentIndex = 0;
             consecutiveFailures = 0;
+            pathLinksVersion = navGraph.Links.Version;
             ResetProgress();
 
             if (logNavigation)
-                Debug.Log($"{name}: planned {path.Count} segments ({path.CountOfType(NavLinkType.Climb)} climbs, " +
-                          $"{path.CountOfType(NavLinkType.Jump)} jumps, {path.CountOfType(NavLinkType.Fall)} falls).", this);
+                Debug.Log($"{name}: planned {path.Count} segments ({path.CountOfType(NavLinkType.LedgeClimb)} ledge climbs, " +
+                          $"{path.CountOfType(NavLinkType.Jump)} jumps, {path.CountOfType(NavLinkType.Fall)} falls, " +
+                          $"{path.CountOfType(NavLinkType.Climbable)} climbables).", this);
 
             return true;
         }
@@ -322,12 +392,48 @@ public class NavAgent : MonoBehaviour
 
         if (logNavigation)
             Debug.Log($"{name}: no path from {transform.position} to {destination}. " +
-                      $"Height {profile.Height:F2}, walk {profile.CanWalk}, climb {profile.CanClimb} (limit {profile.ClimbLimit:F2}), " +
+                      $"Height {profile.Height:F2}, walk {profile.CanWalk}, ledge climb {profile.CanLedgeClimb} (limit {profile.LedgeClimbLimit:F2}), " +
+                      $"climbable {profile.CanUseClimbable}, " +
                       $"jump {profile.CanJump}, fall {profile.CanFall}, apex {profile.Airborne.ApexHeight:F2}, " +
                       $"reach at level {profile.Airborne.MaxJumpReach(0f):F2}.", this);
 
         RegisterFailure("no path found");
         return false;
+    }
+
+    /// <summary>
+    /// A path to the destination. On a climbable the agent is already climbing, a single segment climbs to the
+    /// height; otherwise the navigator finds a way onto it.
+    /// </summary>
+    private bool TryFindPathToDestination()
+    {
+        if (climbDestinationOwner == null)
+            return navGraph.Navigator.TryFindPath(transform.position, destination, profile, path);
+
+        if (!IsClimbingAt(destination.x))
+            return navGraph.Navigator.TryFindPathToClimbable(transform.position, climbDestinationOwner, climbDestinationCenterY, profile, path);
+
+        path.Clear();
+
+        float holdFeetY = climbDestinationCenterY - profile.Height * 0.5f;
+
+        path.Segments.Add(new NavSegment
+        {
+            Type = NavLinkType.Climbable,
+            FromPosition = transform.position,
+            ToPosition = destination,
+            Route = new NavClimbRoute
+            {
+                X = destination.x,
+                Top = float.PositiveInfinity,
+                Bottom = float.NegativeInfinity,
+                Exit = NavClimbExit.Hold,
+                ExitFeetY = holdFeetY,
+                ExitSurfaceY = holdFeetY,
+            },
+        });
+
+        return true;
     }
 
     private void RegisterFailure(string reason)
@@ -346,7 +452,14 @@ public class NavAgent : MonoBehaviour
         path.Clear();
         segmentIndex = 0;
         phase = TraversalPhase.Approach;
+        climbPhase = ClimbPhase.Approach;
         ResetProgress();
+    }
+
+    /// <summary>Whether the path can be rebuilt without cutting off a jump, fall or climbable traversal partway.</summary>
+    private bool CanReplanNow()
+    {
+        return phase == TraversalPhase.Approach && climbPhase == ClimbPhase.Approach && IsGrounded() && !IsClimbing;
     }
 
     #endregion
@@ -358,6 +471,12 @@ public class NavAgent : MonoBehaviour
     {
         NavSegment segment = path[segmentIndex];
 
+        if (IsClimbing && segment.Type != NavLinkType.Climbable)
+        {
+            intent.Vertical = -1f;
+            return;
+        }
+
         switch (segment.Type)
         {
             case NavLinkType.Jump:
@@ -366,6 +485,10 @@ public class NavAgent : MonoBehaviour
 
             case NavLinkType.Fall:
                 FollowFallSegment(segment);
+                break;
+
+            case NavLinkType.Climbable:
+                FollowClimbableSegment(segment);
                 break;
 
             default:
@@ -395,8 +518,8 @@ public class NavAgent : MonoBehaviour
 
     private float GroundSteering(NavSegment segment)
     {
-        // Climbs keep pressing into the ledge until the segment completes.
-        if (segment.Type == NavLinkType.Climb && Mathf.Abs(segment.ToPosition.x - transform.position.x) <= segmentTolerance)
+        // Ledge climbs keep pressing into the ledge until the segment completes.
+        if (segment.Type == NavLinkType.LedgeClimb && Mathf.Abs(segment.ToPosition.x - transform.position.x) <= segmentTolerance)
             return Mathf.Sign(segment.ToPosition.x - segment.FromPosition.x);
 
         return SteerToward(segment.ToPosition.x);
@@ -423,6 +546,7 @@ public class NavAgent : MonoBehaviour
     {
         segmentIndex++;
         phase = TraversalPhase.Approach;
+        climbPhase = ClimbPhase.Approach;
         ResetProgress();
 
         if (segmentIndex >= path.Count)
@@ -447,7 +571,15 @@ public class NavAgent : MonoBehaviour
         return actionState == null || actionState.CurGroundedState == GroundedState.Grounded;
     }
 
+    private bool IsClimbing => movementAction != null && movementAction.CurMovementState == MovementState.Climb;
+
+    /// <summary>Whether the agent is climbing the climbable at the given X.</summary>
+    private bool IsClimbingAt(float x) => IsClimbing && Mathf.Abs(CenterX - x) <= OnClimbableTolerance;
+    private bool IsLedgeClimbing => movementAction != null && movementAction.CurMovementState == MovementState.LedgeClimb;
+
     private float FeetY => ownCollider != null ? ownCollider.bounds.min.y : transform.position.y;
+    private float CenterX => ownCollider != null ? ownCollider.bounds.center.x : transform.position.x;
+    private float CenterY => ownCollider != null ? ownCollider.bounds.center.y : transform.position.y;
 
     private float SteerToward(float targetX)
     {
@@ -685,6 +817,256 @@ public class NavAgent : MonoBehaviour
         }
 
         RegisterFailure("fell somewhere other than the fall target");
+        ClearPath();
+    }
+
+    #endregion
+
+
+    #region Climbable Execution
+
+    /// <summary>Gets onto the climbable, climbs to where the route gets off, then gets off onto the landing.</summary>
+    private void FollowClimbableSegment(NavSegment segment)
+    {
+        NavClimbRoute route = segment.Route;
+
+        if (route == null)
+        {
+            RegisterFailure("climbable segment without a route");
+            ClearPath();
+            return;
+        }
+
+        switch (climbPhase)
+        {
+            case ClimbPhase.Approach:
+                ApproachClimbable(segment, route);
+                break;
+
+            case ClimbPhase.Airborne:
+                FlyOntoClimbable(route);
+                break;
+
+            case ClimbPhase.Climbing:
+                ClimbToExit(segment, route);
+                break;
+
+            default:
+                ExitClimbable(segment, route);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Bottom: moves under the climbable holding up. Top: walks toward it holding down. Jump: approaches the
+    /// launch point and jumps holding up. Moves on to climbing once the agent is on the climbable.
+    /// </summary>
+    private void ApproachClimbable(NavSegment segment, NavClimbRoute route)
+    {
+        if (IsClimbing)
+        {
+            if (IsClimbingAt(route.X))
+            {
+                BeginClimbingPhase(segment, route);
+                return;
+            }
+
+            // On a different climbable: climbs down off it first.
+            intent.Vertical = -1f;
+            return;
+        }
+
+        if (route.Entry == NavClimbEntry.Jump && !IsGrounded())
+        {
+            climbPhase = ClimbPhase.Airborne;
+            FlyOntoClimbable(route);
+            return;
+        }
+
+        if (phase != TraversalPhase.Committed && IsStuck())
+        {
+            RegisterFailure("no progress approaching a climbable");
+            ClearPath();
+            return;
+        }
+
+        switch (route.Entry)
+        {
+            case NavClimbEntry.Bottom:
+            {
+                float offset = route.X - CenterX;
+
+                intent.Vertical = 1f;
+                intent.Horizontal = Mathf.Abs(offset) > ClimbableAlignTolerance ? Mathf.Sign(offset) : 0f;
+                break;
+            }
+
+            case NavClimbEntry.Top:
+                intent.Vertical = -1f;
+                intent.Horizontal = SteerToward(route.X);
+                break;
+
+            default:
+                ApproachClimbableJump(segment, route);
+                break;
+        }
+    }
+
+    /// <summary>Approaches the launch point, then jumps toward the climbable holding up.</summary>
+    private void ApproachClimbableJump(NavSegment segment, NavClimbRoute route)
+    {
+        intent.Vertical = 1f;
+
+        if (phase == TraversalPhase.Committed)
+        {
+            intent.HoldJump = true;
+            intent.Horizontal = runningLaunch ? Mathf.Sign(route.X - segment.FromPosition.x) : 0f;
+            return;
+        }
+
+        NavSegment launch = segment;
+        launch.ToPosition = new Vector3(route.X, route.JumpGrabFeetY(profile.Height) + navGraph.Grid.Spacing * 0.5f, 0f);
+
+        ApproachLaunch(launch);
+        intent.Vertical = 1f;
+    }
+
+    /// <summary>Holds jump and up while steering to the climbable. Landing without grabbing it fails the segment.</summary>
+    private void FlyOntoClimbable(NavClimbRoute route)
+    {
+        if (IsClimbing)
+        {
+            phase = TraversalPhase.Approach;
+            climbPhase = ClimbPhase.Climbing;
+            ResetProgress();
+            return;
+        }
+
+        if (IsGrounded())
+        {
+            RegisterFailure("missed the climbable");
+            ClearPath();
+            return;
+        }
+
+        intent.HoldJump = true;
+        intent.Vertical = 1f;
+        intent.Horizontal = SteerToward(route.X);
+    }
+
+    private void BeginClimbingPhase(NavSegment segment, NavClimbRoute route)
+    {
+        phase = TraversalPhase.Approach;
+        climbPhase = ClimbPhase.Climbing;
+        ResetProgress();
+        ClimbToExit(segment, route);
+    }
+
+    /// <summary>
+    /// Bottom: climbs down until it lets go. Hop: climbs to the hop height, then jumps toward the landing.
+    /// Top: climbs to the mount height, then holds toward the surface beside it. Hold: climbs to the height
+    /// and arrives.
+    /// </summary>
+    private void ClimbToExit(NavSegment segment, NavClimbRoute route)
+    {
+        if (!IsClimbing)
+        {
+            if (route.Exit == NavClimbExit.Bottom)
+            {
+                climbPhase = ClimbPhase.Exiting;
+                ExitClimbable(segment, route);
+                return;
+            }
+
+            RegisterFailure("left the climbable before its exit");
+            ClearPath();
+            return;
+        }
+
+        if (IsStuck())
+        {
+            RegisterFailure("no progress along a climbable");
+            ClearPath();
+            return;
+        }
+
+        if (route.Exit == NavClimbExit.Bottom)
+        {
+            intent.Vertical = -1f;
+            return;
+        }
+
+        float targetY = route.Exit == NavClimbExit.Top
+            ? route.TopExitCenterY(profile.Height)
+            : route.HopExitCenterY(profile.Height);
+
+        float offset = targetY - CenterY;
+
+        if (Mathf.Abs(offset) > ClimbHeightTolerance)
+        {
+            intent.Vertical = Mathf.Sign(offset);
+            return;
+        }
+
+        if (route.Exit == NavClimbExit.Hold)
+        {
+            AdvanceSegment();
+            return;
+        }
+
+        climbPhase = ClimbPhase.Exiting;
+        ResetProgress();
+        ExitClimbable(segment, route);
+    }
+
+    /// <summary>Gets off the climbable the way the route says, then advances once on the landing surface.</summary>
+    private void ExitClimbable(NavSegment segment, NavClimbRoute route)
+    {
+        if (IsClimbing)
+        {
+            if (IsStuck())
+            {
+                RegisterFailure("could not get off the climbable");
+                ClearPath();
+                return;
+            }
+
+            switch (route.Exit)
+            {
+                case NavClimbExit.Hop:
+                    intent.HoldJump = true;
+                    intent.Horizontal = route.ExitDirection;
+                    break;
+
+                case NavClimbExit.Top:
+                    intent.Horizontal = route.ExitDirection;
+                    break;
+
+                default:
+                    intent.Vertical = -1f;
+                    break;
+            }
+
+            return;
+        }
+
+        if (IsLedgeClimbing)
+            return;
+
+        if (!IsGrounded())
+        {
+            intent.HoldJump = route.Exit == NavClimbExit.Hop;
+            intent.Horizontal = route.Exit == NavClimbExit.Top ? route.ExitDirection : SteerToward(AirborneTargetX(segment));
+            return;
+        }
+
+        if (IsOnSegmentSurface(segment))
+        {
+            AdvanceSegment();
+            return;
+        }
+
+        RegisterFailure("got off the climbable somewhere other than its exit");
         ClearPath();
     }
 

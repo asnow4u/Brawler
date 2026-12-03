@@ -1,9 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Navigation for the enemy: moves through a NavAgent when one is present, owns its idle behavior and
-/// home, finds where to flee to, and tracks whether the player can be reached. Applies the nav agent's
-/// intent to movement input each tick, with held facing and vertical input taking its place for that tick.
+/// Navigation for the enemy: moves through a NavAgent when one is present, onto ground or onto climbables,
+/// owns its idle behavior and home, finds where to flee to, and tracks whether the player can be reached.
+/// Applies the nav agent's intent to movement input each tick, with held facing and vertical input taking
+/// its place for that tick.
 /// </summary>
 internal abstract partial class Enemy
 {
@@ -26,7 +27,13 @@ internal abstract partial class Enemy
     protected bool CanNavigate => navAgent != null;
     protected bool PlayerReachable => playerReachable;
 
-    /// <summary>While true the nav agent is not ticked and only held overrides drive movement input.</summary>
+    /// <summary>Whether the nav agent is getting onto, climbing, or getting off a climbable.</summary>
+    protected bool IsNavigatingClimbable => CanNavigate && navAgent.IsTraversingClimbable;
+
+    /// <summary>
+    /// While true the nav agent is not ticked and only held overrides drive movement input. Ignored while the
+    /// nav agent is traversing a climbable.
+    /// </summary>
     protected virtual bool NavigationSuspended => false;
 
 
@@ -87,6 +94,25 @@ internal abstract partial class Enemy
         return CanNavigate && navAgent.CanReach(position);
     }
 
+    /// <summary>
+    /// Paths onto the climbable and climbs until the center is at the given height, holding there. True once
+    /// there. False without a nav agent.
+    /// </summary>
+    protected bool MoveToClimbable(Climbable climbable, float centerY)
+    {
+        if (!CanNavigate || climbable == null)
+            return false;
+
+        navAgent.SetClimbableDestination(climbable, climbable.X, centerY);
+        return navAgent.HasArrived;
+    }
+
+    /// <summary>Whether the nav agent can get onto the climbable and hold with its center at the given height. False without a nav agent.</summary>
+    protected bool CanReachClimbable(Climbable climbable, float centerY)
+    {
+        return CanNavigate && climbable != null && navAgent.CanReachClimbable(climbable, climbable.X, centerY);
+    }
+
     /// <summary>The run of ground under the enemy it can walk along. False without a nav agent or ground.</summary>
     protected bool TryGetGroundSpan(out float minX, out float maxX, out float surfaceY)
     {
@@ -101,11 +127,15 @@ internal abstract partial class Enemy
         return !CanNavigate || navAgent.HasArrived || navAgent.GaveUp;
     }
 
-    /// <summary>Ticks the nav agent and applies its intent to movement input. Does nothing without a nav agent.</summary>
+    /// <summary>Ticks the nav agent unless suspended and applies its intent to movement input. Does nothing without a nav agent.</summary>
     private void TickNavigation()
     {
-        if (CanNavigate)
-            ApplyNavIntent(NavigationSuspended ? NavIntent.None : navAgent.Tick());
+        if (!CanNavigate)
+            return;
+
+        bool suspended = NavigationSuspended && !navAgent.IsTraversingClimbable;
+
+        ApplyNavIntent(suspended ? NavIntent.None : navAgent.Tick());
     }
 
     /// <summary>

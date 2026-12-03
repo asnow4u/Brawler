@@ -1,10 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Bakes climb links from ClimbableEdge components. Geometry comes from the edge's parent
+/// Bakes ledge climb links from ClimbableEdge components. Geometry comes from the edge's parent
 /// platform collider.
 /// </summary>
-public static class NavClimbLinkBaker
+public static class NavLedgeClimbLinkBaker
 {
     public static int Bake(NavGrid grid, NavLinkTable table, float standOffset, float snapDrop, float costMultiplier, bool verbose)
     {
@@ -12,7 +12,7 @@ public static class NavClimbLinkBaker
         int built = 0;
 
         if (verbose)
-            Debug.Log($"NavClimbLinkBaker: found {edges.Length} ClimbableEdge components.");
+            Debug.Log($"NavLedgeClimbLinkBaker: found {edges.Length} ClimbableEdge components.");
 
         for (int i = 0; i < edges.Length; i++)
         {
@@ -22,11 +22,11 @@ public static class NavClimbLinkBaker
                 built++;
 
                 if (verbose)
-                    Debug.Log($"NavClimbLinkBaker: '{GetPath(edges[i])}' linked. Rise {link.RiseHeight:F2}.", edges[i]);
+                    Debug.Log($"NavLedgeClimbLinkBaker: '{GetPath(edges[i])}' linked. Rise {link.RiseHeight:F2}.", edges[i]);
             }
             else if (verbose)
             {
-                Debug.LogWarning($"NavClimbLinkBaker: '{GetPath(edges[i])}' rejected. {reason}", edges[i]);
+                Debug.LogWarning($"NavLedgeClimbLinkBaker: '{GetPath(edges[i])}' rejected. {reason}", edges[i]);
             }
 
             WarnOnTriggerMisalignment(edges[i], verbose);
@@ -119,7 +119,7 @@ public static class NavClimbLinkBaker
 
         link = new NavLink
         {
-            Type = NavLinkType.Climb,
+            Type = NavLinkType.LedgeClimb,
             FromNode = fromNode,
             ToNode = toNode,
             RiseHeight = riseHeight,
@@ -152,8 +152,8 @@ public static class NavClimbLinkBaker
         if (Mathf.Abs(difference) < 0.05f)
             return;
 
-        Debug.LogWarning($"NavClimbLinkBaker: '{GetPath(edge)}' trigger top is {difference:F2} from the platform surface " +
+        Debug.LogWarning($"NavLedgeClimbLinkBaker: '{GetPath(edge)}' trigger top is {difference:F2} from the platform surface " +
                          $"(trigger {trigger.bounds.max.y:F2}, platform {platform.bounds.max.y:F2}). " +
-                         $"InputMovementHandler measures the climb against the trigger top, so the in game climb will not match the graph.", edge);
+                         $"InputMovementHandler measures the ledge climb against the trigger top, so the in game climb will not match the graph.", edge);
     }
 }

@@ -149,7 +149,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         {
             CancelJump();
 
-            // NOTE: Attacking from a rope stays on the rope.
+            // NOTE: Attacking from a climbable stays on it.
             if (state != ActionState.Attacking)
                 ReleaseClimb();
         }
@@ -265,26 +265,28 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         bool canClimb = percentageAboveLedge >= requiredLedgeClimbPercentage;
 
         if (canClimb)
-        {
-            ledgeClimbStartPosition = transform.position;
-
-            float ledgeTopY = collider.bounds.max.y;
-
-            // Center of the sceneObject lines up with the top of the collider
-            float centerToPositionOffset = transform.position.y - sceneObject.Bounds.center.y;
-            ledgeClimbStartPosition.y = ledgeTopY + centerToPositionOffset;
-
-            ledgeClimbPullUpPosition = ledgeClimbStartPosition;
-            ledgeClimbPullUpPosition.y = ledgeTopY + 0.05f;
-
-            ledgeClimbStandPosition = ledgeClimbPullUpPosition;
-            ledgeClimbStandPosition.x += dirX * (sceneObject.Bounds.extents.x + 0.5f);
-            // Stand flush on the ledge top: the 0.05 clearance is only for the forward slide (it eases out over the
-            // second half). Ending 0.05 up left the wolf airborne for a few frames (air idle) after the climb.
-            ledgeClimbStandPosition.y = ledgeTopY;
-        }
+            SetLedgeClimbPositions(collider.bounds.max.y, dirX);
 
         return canClimb;
+    }
+
+    /// <summary>Sets the start, pull up and stand positions of a ledge climb onto a ledge top in the given direction.</summary>
+    private void SetLedgeClimbPositions(float ledgeTopY, int dirX)
+    {
+        ledgeClimbStartPosition = transform.position;
+
+        // Center of the sceneObject lines up with the top of the collider
+        float centerToPositionOffset = transform.position.y - sceneObject.Bounds.center.y;
+        ledgeClimbStartPosition.y = ledgeTopY + centerToPositionOffset;
+
+        ledgeClimbPullUpPosition = ledgeClimbStartPosition;
+        ledgeClimbPullUpPosition.y = ledgeTopY + 0.05f;
+
+        ledgeClimbStandPosition = ledgeClimbPullUpPosition;
+        ledgeClimbStandPosition.x += dirX * (sceneObject.Bounds.extents.x + 0.5f);
+        // Stand flush on the ledge top: the 0.05 clearance is only for the forward slide (it eases out over the
+        // second half). Ending 0.05 up left the wolf airborne for a few frames (air idle) after the climb.
+        ledgeClimbStandPosition.y = ledgeTopY;
     }
 
     #endregion
@@ -356,7 +358,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         {
             SetCurrentMoveState(MovementState.Climb);
             if (curMovementState == MovementState.Climb)
-                BeginClimb(climbCandidateRope);
+                BeginClimb(climbCandidate);
         }
 
         //Wall Run
@@ -444,7 +446,7 @@ public partial class InputMovementHandler : MovementHandler, IMovementAction, IA
         {
             SetCurrentMoveState(MovementState.Climb);
             if (curMovementState == MovementState.Climb)
-                BeginClimb(climbCandidateRope);
+                BeginClimb(climbCandidate);
         }
         
         //Ledge Climb

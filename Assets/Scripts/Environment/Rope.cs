@@ -1,8 +1,7 @@
 using UnityEngine;
 
-/// <summary>A climbable vertical rope. The trigger collider's bounds define the rope's X position, top and bottom.</summary>
-[RequireComponent(typeof(BoxCollider))]
-public class Rope : MonoBehaviour
+/// <summary>A climbable rope. Initialize sizes the trigger and visual from an anchor down to a bottom height.</summary>
+public class Rope : Climbable
 {
     [Tooltip("Width and depth of the climbable trigger when sized by Initialize, in world units.")]
     [SerializeField] private float width = 0.5f;
@@ -10,17 +9,6 @@ public class Rope : MonoBehaviour
     [Tooltip("Optional Unity Cylinder primitive child sized to match the trigger by Initialize.")]
     [SerializeField] private Transform visual;
 
-    private BoxCollider col;
-
-    public float X => col.bounds.center.x;
-    public float Top => col.bounds.max.y;
-    public float Bottom => col.bounds.min.y;
-
-    private void Awake()
-    {
-        col = GetComponent<BoxCollider>();
-        col.isTrigger = true;
-    }
 
     /// <summary>Places the rope's top at the anchor and stretches the trigger and visual down to the bottom Y.</summary>
     public void Initialize(Vector3 anchor, float bottomY)
@@ -30,14 +18,16 @@ public class Rope : MonoBehaviour
         transform.SetPositionAndRotation(anchor, Quaternion.identity);
         transform.localScale = Vector3.one;
 
-        col.center = new Vector3(0f, -length * 0.5f, 0f);
-        col.size = new Vector3(width, length, width);
+        Box.center = new Vector3(0f, -length * 0.5f, 0f);
+        Box.size = new Vector3(width, length, width);
 
-        if (visual == null)
-            return;
+        if (visual != null)
+        {
+            visual.localPosition = new Vector3(0f, -length * 0.5f, 0f);
+            visual.localRotation = Quaternion.identity;
+            visual.localScale = new Vector3(width, length * 0.5f, width);
+        }
 
-        visual.localPosition = new Vector3(0f, -length * 0.5f, 0f);
-        visual.localRotation = Quaternion.identity;
-        visual.localScale = new Vector3(width, length * 0.5f, width);
+        NotifyChanged();
     }
 }

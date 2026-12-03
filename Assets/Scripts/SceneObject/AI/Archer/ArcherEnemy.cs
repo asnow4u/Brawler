@@ -6,20 +6,22 @@ using UnityEngine;
 /// arrow's flight reaches the player inside the bow's assist angle without passing through the
 /// environment or another scene object.
 ///
-/// Prefers shooting from ropes. Its plan, refreshed on an interval, is in order: an existing reachable
-/// rope with a clear shot height, a rope it already fired, a spot under an environment underside where a
-/// fired rope would give one, a ground spot with a clear shot (above the player first), and otherwise
-/// keeping its distance. It shoots from the ground only while its plan is not a rope.
+/// Prefers shooting from climbables. Its plan, refreshed on an interval, is in order: an existing
+/// climbable it can reach with a clear shot height, a rope it already fired, a spot under an environment
+/// underside where a fired rope would give one, a spot under a climbable ledge whose platform it cannot
+/// reach but would give a clear shot, a ground spot with a clear shot (above the player first), and
+/// otherwise keeping its distance. It shoots from the ground only while its plan is not a climbable.
+/// Getting onto and moving along climbables is done through navigation.
 ///
-/// After each shot it relocates before shooting again: on a rope it climbs to another clear shot height
-/// nearby, higher first; on ground above the player it steps to another nearby spot with a clear shot,
-/// away from the player first; otherwise it follows its plan to somewhere at least a set distance away.
-/// Weapon swaps and rope firing wait for action recovery.
+/// After each shot it relocates before shooting again: on a climbable it climbs to another clear shot
+/// height nearby, higher first; on ground above the player it steps to another nearby spot with a clear
+/// shot, away from the player first; otherwise it follows its plan to somewhere at least a set distance
+/// away. Weapon swaps and rope firing wait for action recovery.
 /// </summary>
 internal class ArcherEnemy : Enemy
 {
-    private enum Plan { None, Rope, WaitForRope, FireRope, GroundSpot, KeepDistance }
-    private enum Relocation { None, RopeHeight, GroundSpot, Big }
+    private enum Plan { None, Climbable, WaitForRope, FireRope, GroundSpot, KeepDistance }
+    private enum Relocation { None, ClimbHeight, GroundSpot, Big }
 
     private struct GroundCandidate
     {
@@ -51,29 +53,33 @@ internal class ArcherEnemy : Enemy
     [SerializeField] private float aboveThreshold = 1f;
 
     [Header("Approach")]
-    [Tooltip("Horizontal distance from a rope or rope firing spot within which the enemy steers straight to it, in world units.")]
+    [Tooltip("Horizontal distance from a rope firing spot within which the enemy steers straight to it, in world units.")]
     [SerializeField] private float finalApproachRange = 1.5f;
     [Tooltip("Largest speed toward a target while steering straight to it, in world units per second.")]
     [SerializeField] private float finalApproachSpeed = 4f;
     [Tooltip("Horizontal distance from the rope firing spot at which the rope is fired, in world units.")]
     [SerializeField] private float ropeFireTolerance = 0.3f;
 
-    [Header("Rope")]
-    [Tooltip("Distance between sampled heights along a rope, in world units.")]
+    [Header("Climbable")]
+    [Tooltip("Distance between sampled heights along a climbable, in world units.")]
     [SerializeField] private float ropeHeightStep = 0.25f;
-    [Tooltip("Height of the enemy's feet above the rope bottom below which a rope height is not used, in world units.")]
+    [Tooltip("Height of the enemy's feet above a climbable's bottom below which a height is not used, in world units.")]
     [SerializeField] private float minRopeClimbHeight = 0.5f;
-    [Tooltip("Vertical distance from the chosen rope height that counts as reaching it, in world units.")]
-    [SerializeField] private float ropeHeightTolerance = 0.15f;
-    [Tooltip("Largest distance above the enemy's head searched for an environment underside to fire a rope at, in world units.")]
+
+    [Header("Rope")]
+    [Tooltip("Largest distance above the enemy's head searched for an environment underside or ledge to fire a rope at, in world units.")]
     [SerializeField] private float maxRopeCeilingHeight = 12f;
     [Tooltip("Largest angle in degrees between a surface normal and straight down that a fired rope anchors to.")]
     [Range(0f, 90f)]
     [SerializeField] private float ropeAnchorNormalTolerance = 20f;
     [Tooltip("How long the enemy waits for a fired rope to appear before planning again, in seconds.")]
     [SerializeField] private float ropeWaitDuration = 2.5f;
-    [Tooltip("Ropes and rope firing spots closer than this horizontally to the player are not used, in world units.")]
+    [Tooltip("Climbables and rope firing spots closer than this horizontally to the player are not used, in world units.")]
     [SerializeField] private float ropePlayerClearance = 4f;
+    [Tooltip("Distance outward from a ledge's lip at which a rope is fired up to it, in world units.")]
+    [SerializeField] private float ledgeRopeFireOffset = 0.3f;
+    [Tooltip("Distance in from a ledge's lip at which its platform is checked for a clear shot and a route, in world units.")]
+    [SerializeField] private float ledgePlatformInset = 1f;
 
     [Header("Relocation")]
     [Tooltip("Smallest distance moved by a small relocation, in world units.")]
@@ -93,11 +99,9 @@ internal class ArcherEnemy : Enemy
     [Tooltip("Horizontal distance from the preferred spot that counts as reaching it, in world units.")]
     [SerializeField] private float preferredDistanceTolerance = 1f;
 
-    private const float RopeAlignTolerance = 0.3f;
     private const float ShotStartTimeout = 0.5f;
     private const float NotAbovePenalty = 1000f;
 
-    private IMovementAction movementAction;
     private IStats stats;
     private GameObject weaponRoot;
 
@@ -106,21 +110,24 @@ internal class ArcherEnemy : Enemy
     private readonly RaycastHit[] shotHits = new RaycastHit[8];
     private readonly RaycastHit[] surfaceHits = new RaycastHit[8];
     private readonly List<GroundCandidate> groundCandidates = new List<GroundCandidate>();
+    private readonly List<Climbable> climbableCandidates = new List<Climbable>();
+    private readonly List<ClimbableEdge> ledgeCandidates = new List<ClimbableEdge>();
 
     private Trajectory bowTrajectory;
 
     private Plan plan = Plan.None;
     private float nextPlanTime;
     private Vector3 planSpot;
-    private Rope planRope;
+    private Climbable planClimbable;
+    private float planClimbableY;
 
     private float ropeFireTime;
     private bool ropePending;
 
-    private Rope climbedRope;
-    private bool hasRopeTargetY;
-    private float ropeTargetY;
-    private float nextRopeHeightTime;
+    private Climbable climbTargetOf;
+    private bool hasClimbTargetY;
+    private float climbTargetY;
+    private float nextClimbHeightTime;
 
     private bool shotPressed;
     private bool shotStarted;
@@ -132,12 +139,10 @@ internal class ArcherEnemy : Enemy
     private Vector3 relocationSpot;
     private Vector3 bigMoveFrom;
 
-    private bool IsClimbing => movementAction != null && movementAction.CurMovementState == MovementState.Climb;
     private bool IsRopeGunEquipped => RangedSpawnPrefab != null && RangedSpawnPrefab.GetComponent<RopeProjectile>() != null;
     private bool IsBowEquipped => HasRangedWeaponEquipped && !IsRopeGunEquipped;
-    private bool IsRopePlan => plan == Plan.Rope || plan == Plan.WaitForRope || plan == Plan.FireRope;
+    private bool IsClimbablePlan => plan == Plan.Climbable || plan == Plan.WaitForRope || plan == Plan.FireRope;
 
-    protected override bool NavigationSuspended => IsClimbing;
 
 
     #region Initialize
@@ -146,7 +151,6 @@ internal class ArcherEnemy : Enemy
     {
         base.Awake();
 
-        movementAction = GetComponent<IMovementAction>();
 
         stats = GetComponent<IStats>();
         if (stats != null)
@@ -175,7 +179,10 @@ internal class ArcherEnemy : Enemy
 
     #region Behavior
 
-    /// <summary>Drops any relocation and climbs down a rope while not engaged or alerted, then runs the brain.</summary>
+    /// <summary>
+    /// Drops any relocation while not engaged or alerted, and climbs down a climbable unless navigation is
+    /// moving it along one, then runs the brain.
+    /// </summary>
     protected override void Think()
     {
         if (!DebugInputActive && !IsAware)
@@ -183,7 +190,7 @@ internal class ArcherEnemy : Enemy
             EndRelocation();
             shotPressed = false;
 
-            if (IsClimbing)
+            if (IsClimbing && !IsNavigatingClimbable)
                 HoldVertical(-1f);
         }
 
@@ -194,7 +201,6 @@ internal class ArcherEnemy : Enemy
     {
         EndRelocation();
         shotPressed = false;
-        climbedRope = null;
     }
 
     protected override void HandleEngaged(Vector3 playerCenter)
@@ -218,15 +224,13 @@ internal class ArcherEnemy : Enemy
 
         if (IsClimbing)
         {
-            EngageFromRope(playerCenter);
+            EngageFromClimbable(playerCenter);
             return;
         }
 
-        climbedRope = null;
-
         RefreshPlanIfDue(playerCenter);
 
-        if (!IsRopePlan && IsBowEquipped && IsGrounded && HasClearShot(Bounds.center, playerCenter, false))
+        if (!IsClimbablePlan && IsBowEquipped && IsGrounded && HasClearShot(Bounds.center, playerCenter, false))
         {
             StopMoving();
             Shoot(playerCenter);
@@ -237,7 +241,7 @@ internal class ArcherEnemy : Enemy
     }
 
     /// <summary>
-    /// Works toward a clear shot without shooting: on a rope climbs to a clear shot height, otherwise
+    /// Works toward a clear shot without shooting: on a climbable climbs to a clear shot height, otherwise
     /// follows its plan.
     /// </summary>
     protected override void HandleAlerted(Vector3 playerPosition)
@@ -252,12 +256,9 @@ internal class ArcherEnemy : Enemy
 
         if (IsClimbing)
         {
-            StopMoving();
             ClimbToShotHeight(playerPosition);
             return;
         }
-
-        climbedRope = null;
 
         RefreshPlanIfDue(playerPosition);
         FollowPlan(playerPosition);
@@ -326,7 +327,7 @@ internal class ArcherEnemy : Enemy
     #region Relocation
 
     /// <summary>
-    /// Picks the relocation after a shot: a nearby rope height on a rope, a nearby ground spot when above
+    /// Picks the relocation after a shot: a nearby height on a climbable, a nearby ground spot when above
     /// the player, otherwise a big move. On ground above the player with no nearby spot it makes a big move.
     /// </summary>
     private void BeginRelocation(Vector3 playerCenter)
@@ -335,10 +336,12 @@ internal class ArcherEnemy : Enemy
 
         if (IsClimbing)
         {
-            if (TrackClimbedRope() &&
-                TryFindRopeShotHeight(climbedRope.X, climbedRope.Top, climbedRope.Bottom, playerCenter, Bounds.center.y, smallMoveMin, smallMoveMax, true, out relocationTargetY))
+            Climbable climbable = CurrentClimbable;
+
+            if (climbable != null &&
+                TryFindShotHeight(climbable.X, climbable.Top, climbable.Bottom, playerCenter, Bounds.center.y, smallMoveMin, smallMoveMax, true, out relocationTargetY))
             {
-                relocation = Relocation.RopeHeight;
+                relocation = Relocation.ClimbHeight;
                 return;
             }
 
@@ -376,8 +379,8 @@ internal class ArcherEnemy : Enemy
 
         switch (relocation)
         {
-            case Relocation.RopeHeight:
-                return FollowRopeHeightRelocation();
+            case Relocation.ClimbHeight:
+                return FollowClimbHeightRelocation();
 
             case Relocation.GroundSpot:
                 return FollowGroundSpotRelocation();
@@ -387,25 +390,17 @@ internal class ArcherEnemy : Enemy
         }
     }
 
-    private bool FollowRopeHeightRelocation()
+    /// <summary>Climbs to the relocation height on the climbable it is on. Ends once there or when off it.</summary>
+    private bool FollowClimbHeightRelocation()
     {
-        StopMoving();
+        Climbable climbable = CurrentClimbable;
 
-        if (!IsClimbing)
+        if (climbable == null || MoveToClimbable(climbable, relocationTargetY))
         {
             EndRelocation();
             return false;
         }
 
-        float heightOffset = relocationTargetY - Bounds.center.y;
-
-        if (Mathf.Abs(heightOffset) <= ropeHeightTolerance)
-        {
-            EndRelocation();
-            return false;
-        }
-
-        HoldVertical(Mathf.Sign(heightOffset));
         return true;
     }
 
@@ -424,15 +419,13 @@ internal class ArcherEnemy : Enemy
     }
 
     /// <summary>
-    /// Follows the plan, which avoids shooting from near where it shot. Ends once it reaches a rope's
+    /// Follows the plan, which avoids shooting from near where it shot. Ends once it reaches a climbable's
     /// shot height, or stands on the ground far enough away with a clear shot.
     /// </summary>
     private bool FollowBigRelocation(Vector3 playerCenter)
     {
         if (IsClimbing)
         {
-            StopMoving();
-
             if (ClimbToShotHeight(playerCenter))
             {
                 EndRelocation();
@@ -464,27 +457,30 @@ internal class ArcherEnemy : Enemy
     #endregion
 
 
-    #region Rope
+    #region Climbable
 
     /// <summary>
     /// Shoots when the shot is clear from the current height. Otherwise climbs toward the nearest clear
-    /// shot height, or climbs down when the rope has none.
+    /// shot height, or climbs down when the climbable has none.
     /// </summary>
-    private void EngageFromRope(Vector3 playerCenter)
+    private void EngageFromClimbable(Vector3 playerCenter)
     {
-        StopMoving();
-
-        if (!TrackClimbedRope())
+        if (CurrentClimbable == null)
         {
+            StopMoving();
             HoldVertical(-1f);
             return;
         }
 
         if (!EnsureBow())
+        {
+            StopMoving();
             return;
+        }
 
         if (HasClearShot(Bounds.center, playerCenter, true))
         {
+            StopMoving();
             Shoot(playerCenter);
             return;
         }
@@ -493,108 +489,51 @@ internal class ArcherEnemy : Enemy
     }
 
     /// <summary>
-    /// Climbs toward the clear shot height on the climbed rope nearest the current height, or down when
+    /// Climbs toward the clear shot height on the climbable it is on nearest the current height, or down when
     /// there is none. True once at that height.
     /// </summary>
     private bool ClimbToShotHeight(Vector3 playerCenter)
     {
-        if (!TrackClimbedRope())
-        {
-            HoldVertical(-1f);
-            return false;
-        }
+        Climbable climbable = CurrentClimbable;
 
-        if (Time.time >= nextRopeHeightTime)
-        {
-            nextRopeHeightTime = Time.time + planInterval;
-            hasRopeTargetY = TryFindRopeShotHeight(climbedRope.X, climbedRope.Top, climbedRope.Bottom, playerCenter, Bounds.center.y, 0f, float.PositiveInfinity, false, out ropeTargetY);
-        }
-
-        if (!hasRopeTargetY)
-        {
-            HoldVertical(-1f);
-            return false;
-        }
-
-        float heightOffset = ropeTargetY - Bounds.center.y;
-
-        if (Mathf.Abs(heightOffset) <= ropeHeightTolerance)
-            return true;
-
-        HoldVertical(Mathf.Sign(heightOffset));
-        return false;
-    }
-
-    /// <summary>Walks to the rope's bottom, then steers onto it holding up until it grabs on.</summary>
-    private void ApproachRope(Rope rope)
-    {
-        Vector3 ropeFoot = new Vector3(rope.X, rope.Bottom + 0.1f, 0f);
-
-        if (IsGrounded && IsNear(ropeFoot, finalApproachRange) && Mathf.Abs(Bounds.min.y - rope.Bottom) <= 0.5f)
+        if (climbable == null)
         {
             StopMoving();
-
-            if (Mathf.Abs(rope.X - Bounds.center.x) > 0.01f)
-                SteerSlowlyToward(ropeFoot);
-
-            HoldVertical(1f);
-            return;
+            HoldVertical(-1f);
+            return false;
         }
 
-        MoveTo(ropeFoot);
-    }
-
-    /// <summary>Keeps the climbed rope up to date. False when not on a rope.</summary>
-    private bool TrackClimbedRope()
-    {
-        if (IsOnRope(climbedRope))
-            return true;
-
-        climbedRope = FindClimbedRope();
-        nextRopeHeightTime = 0f;
-
-        return climbedRope != null;
-    }
-
-    private bool IsOnRope(Rope rope)
-    {
-        return rope != null && Mathf.Abs(rope.X - Bounds.center.x) <= RopeAlignTolerance;
-    }
-
-    /// <summary>The rope whose X is closest to the enemy's center, within the align tolerance.</summary>
-    private Rope FindClimbedRope()
-    {
-        Rope closest = null;
-        float closestDistance = RopeAlignTolerance;
-
-        foreach (Rope rope in FindObjectsByType<Rope>(FindObjectsSortMode.None))
+        if (Time.time >= nextClimbHeightTime || climbTargetOf != climbable)
         {
-            float distance = Mathf.Abs(rope.X - Bounds.center.x);
-
-            if (distance > closestDistance)
-                continue;
-
-            closestDistance = distance;
-            closest = rope;
+            nextClimbHeightTime = Time.time + planInterval;
+            climbTargetOf = climbable;
+            hasClimbTargetY = TryFindShotHeight(climbable.X, climbable.Top, climbable.Bottom, playerCenter, Bounds.center.y, 0f, float.PositiveInfinity, false, out climbTargetY);
         }
 
-        return closest;
+        if (!hasClimbTargetY)
+        {
+            StopMoving();
+            HoldVertical(-1f);
+            return false;
+        }
+
+        return MoveToClimbable(climbable, climbTargetY);
     }
 
     /// <summary>
-    /// The center height along a rope with a clear shot at the player, nearest the preferred height and
+    /// The center height along a climbable with a clear shot at the player, nearest the preferred height and
     /// between the minimum and maximum distance from it. With prefer higher, heights above the preferred
     /// height are taken first. Heights run from the minimum climb height above the bottom to where the
-    /// enemy's top meets the rope top.
+    /// enemy's top meets the top.
     /// </summary>
-    private bool TryFindRopeShotHeight(float ropeX, float ropeTop, float ropeBottom, Vector3 playerCenter,
-                                       float preferredY, float minOffset, float maxOffset, bool preferHigher, out float centerY)
+    private bool TryFindShotHeight(float climbableX, float climbableTop, float climbableBottom, Vector3 playerCenter,
+                                   float preferredY, float minOffset, float maxOffset, bool preferHigher, out float centerY)
     {
         centerY = 0f;
 
         float halfHeight = Bounds.extents.y;
-        float minY = ropeBottom + minRopeClimbHeight + halfHeight;
-        float maxY = ropeTop - halfHeight;
+        float minY = climbableBottom + minRopeClimbHeight + halfHeight;
+        float maxY = climbableTop - halfHeight;
         float step = Mathf.Max(0.05f, ropeHeightStep);
 
         bool found = false;
@@ -613,7 +552,7 @@ internal class ArcherEnemy : Enemy
             if (score >= bestScore)
                 continue;
 
-            if (!HasClearShot(new Vector3(ropeX, y, 0f), playerCenter, true))
+            if (!HasClearShot(new Vector3(climbableX, y, 0f), playerCenter, true))
                 continue;
 
             bestScore = score;
@@ -639,15 +578,15 @@ internal class ArcherEnemy : Enemy
     }
 
     /// <summary>
-    /// Picks the nearest reachable rope with a clear shot height, then waits on a rope already fired,
-    /// then the nearest spot to fire a new rope from, then a ground spot with a clear shot, and otherwise
-    /// keeps its distance.
+    /// Picks the nearest reachable climbable with a clear shot height, then waits on a rope already fired,
+    /// then the nearest spot under an underside to fire a new rope from, then a spot under a ledge to fire
+    /// one onto, then a ground spot with a clear shot, and otherwise keeps its distance.
     /// </summary>
     private void RefreshPlan(Vector3 playerCenter)
     {
-        if (TryFindExistingRope(playerCenter, out planRope))
+        if (TryFindExistingClimbable(playerCenter, out planClimbable, out planClimbableY))
         {
-            plan = Plan.Rope;
+            plan = Plan.Climbable;
             ropePending = false;
             return;
         }
@@ -660,7 +599,7 @@ internal class ArcherEnemy : Enemy
 
         ropePending = false;
 
-        if (TryFindRopeFireSpot(playerCenter, out planSpot))
+        if (TryFindRopeFireSpot(playerCenter, out planSpot) || TryFindLedgeRopeFireSpot(playerCenter, out planSpot))
         {
             plan = Plan.FireRope;
             return;
@@ -684,8 +623,8 @@ internal class ArcherEnemy : Enemy
                 MoveTo(planSpot);
                 break;
 
-            case Plan.Rope:
-                if (planRope == null)
+            case Plan.Climbable:
+                if (planClimbable == null)
                 {
                     plan = Plan.None;
                     StopMoving();
@@ -693,7 +632,7 @@ internal class ArcherEnemy : Enemy
                 }
 
                 if (EnsureBow())
-                    ApproachRope(planRope);
+                    MoveToClimbable(planClimbable, planClimbableY);
                 else
                     StopMoving();
                 break;
@@ -927,33 +866,53 @@ internal class ArcherEnemy : Enemy
     }
 
     /// <summary>
-    /// The nearest rope whose bottom the enemy can reach and that has a clear shot height, skipping ropes
-    /// near the player.
+    /// The nearest climbable the enemy can get onto at a clear shot height, and that height, skipping
+    /// climbables near the player. Checks at most the reach check limit for routes.
     /// </summary>
-    private bool TryFindExistingRope(Vector3 playerCenter, out Rope bestRope)
+    private bool TryFindExistingClimbable(Vector3 playerCenter, out Climbable bestClimbable, out float bestCenterY)
     {
-        bestRope = null;
-        float bestDistance = float.PositiveInfinity;
+        bestClimbable = null;
+        bestCenterY = 0f;
 
-        foreach (Rope rope in FindObjectsByType<Rope>(FindObjectsSortMode.None))
+        climbableCandidates.Clear();
+
+        for (int i = 0; i < Climbable.Active.Count; i++)
         {
-            Vector3 ropeFoot = new Vector3(rope.X, rope.Bottom + 0.1f, 0f);
-            float distance = Vector3.Distance(Bounds.center, ropeFoot);
+            Climbable climbable = Climbable.Active[i];
 
-            if (distance >= bestDistance || IsNearPlayer(rope.X, playerCenter))
-                continue;
-
-            if (!TryFindRopeShotHeight(rope.X, rope.Top, rope.Bottom, playerCenter, rope.Bottom, 0f, float.PositiveInfinity, false, out _))
-                continue;
-
-            if (!CanReachPosition(ropeFoot))
-                continue;
-
-            bestDistance = distance;
-            bestRope = rope;
+            if (!IsNearPlayer(climbable.X, playerCenter))
+                climbableCandidates.Add(climbable);
         }
 
-        return bestRope != null;
+        Vector3 center = Bounds.center;
+        climbableCandidates.Sort((a, b) => ClimbableDistance(a, center).CompareTo(ClimbableDistance(b, center)));
+
+        int reachChecks = 0;
+
+        foreach (Climbable climbable in climbableCandidates)
+        {
+            if (!TryFindShotHeight(climbable.X, climbable.Top, climbable.Bottom, playerCenter, climbable.Bottom, 0f, float.PositiveInfinity, false, out float centerY))
+                continue;
+
+            if (reachChecks >= maxReachChecks)
+                return false;
+
+            reachChecks++;
+
+            if (!CanReachClimbable(climbable, centerY))
+                continue;
+
+            bestClimbable = climbable;
+            bestCenterY = centerY;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static float ClimbableDistance(Climbable climbable, Vector3 position)
+    {
+        return Vector3.Distance(position, new Vector3(climbable.X, climbable.Bottom, 0f));
     }
 
     /// <summary>
@@ -983,11 +942,86 @@ internal class ArcherEnemy : Enemy
             if (Vector3.Angle(hit.normal, Vector3.down) > ropeAnchorNormalTolerance)
                 continue;
 
-            if (!TryFindRopeShotHeight(x, hit.point.y, surfaceY, playerCenter, surfaceY, 0f, float.PositiveInfinity, false, out _))
+            if (!TryFindShotHeight(x, hit.point.y, surfaceY, playerCenter, surfaceY, 0f, float.PositiveInfinity, false, out _))
                 continue;
 
             spot = new Vector3(x, surfaceY + 0.1f, 0f);
             return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The nearest reachable spot below a climbable ledge whose platform the enemy cannot reach, where a rope
+    /// fired straight up catches the ledge and the platform gives a clear shot. Skips spots near the player and
+    /// ledges that already have a climbable. Checks at most the reach check limit for routes.
+    /// </summary>
+    private bool TryFindLedgeRopeFireSpot(Vector3 playerCenter, out Vector3 spot)
+    {
+        spot = Vector3.zero;
+
+        Vector3 center = Bounds.center;
+        float centerHeight = center.y - Bounds.min.y;
+
+        ledgeCandidates.Clear();
+
+        foreach (ClimbableEdge edge in FindObjectsByType<ClimbableEdge>(FindObjectsSortMode.None))
+        {
+            float fireX = edge.LipX + edge.OutwardDirection * ledgeRopeFireOffset;
+
+            if (Mathf.Abs(fireX - center.x) > spotSearchRadius || IsNearPlayer(fireX, playerCenter) || HasClimbableAtLedge(edge))
+                continue;
+
+            ledgeCandidates.Add(edge);
+        }
+
+        ledgeCandidates.Sort((a, b) => Mathf.Abs(a.LipX - center.x).CompareTo(Mathf.Abs(b.LipX - center.x)));
+
+        int reachChecks = 0;
+
+        foreach (ClimbableEdge edge in ledgeCandidates)
+        {
+            float fireX = edge.LipX + edge.OutwardDirection * ledgeRopeFireOffset;
+
+            if (!Physics.Raycast(new Vector3(fireX, edge.LipY - 0.05f, 0f), Vector3.down, out RaycastHit ground, maxRopeCeilingHeight, environmentMask, QueryTriggerInteraction.Ignore))
+                continue;
+
+            if (edge.LipY - ground.point.y < Bounds.size.y)
+                continue;
+
+            float platformX = edge.LipX - edge.OutwardDirection * ledgePlatformInset;
+            Vector3 platformCenter = new Vector3(platformX, edge.LipY + centerHeight, 0f);
+
+            if (!HasClearShot(platformCenter, playerCenter, false))
+                continue;
+
+            if (reachChecks >= maxReachChecks)
+                return false;
+
+            reachChecks++;
+
+            Vector3 fireSpot = new Vector3(fireX, ground.point.y + 0.1f, 0f);
+
+            if (CanReachPosition(new Vector3(platformX, edge.LipY + 0.1f, 0f)) || !CanReachPosition(fireSpot))
+                continue;
+
+            spot = fireSpot;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a climbable already hangs from the ledge's lip.</summary>
+    private bool HasClimbableAtLedge(ClimbableEdge edge)
+    {
+        for (int i = 0; i < Climbable.Active.Count; i++)
+        {
+            Climbable climbable = Climbable.Active[i];
+
+            if (Mathf.Abs(climbable.X - edge.LipX) <= ledgeRopeFireOffset + 0.5f && Mathf.Abs(climbable.Top - edge.LipY) <= 0.5f)
+                return true;
         }
 
         return false;
@@ -1156,22 +1190,25 @@ internal class ArcherEnemy : Enemy
                 Gizmos.DrawWireCube(planSpot, Vector3.one * 0.4f);
                 break;
 
-            case Plan.Rope:
-                if (planRope != null)
-                    Gizmos.DrawLine(new Vector3(planRope.X, planRope.Bottom, 0f), new Vector3(planRope.X, planRope.Top, 0f));
+            case Plan.Climbable:
+                if (planClimbable != null)
+                {
+                    Gizmos.DrawLine(new Vector3(planClimbable.X, planClimbable.Bottom, 0f), new Vector3(planClimbable.X, planClimbable.Top, 0f));
+                    Gizmos.DrawWireSphere(new Vector3(planClimbable.X, planClimbableY, 0f), 0.3f);
+                }
                 break;
         }
 
-        if (IsClimbing && hasRopeTargetY && climbedRope != null)
-            Gizmos.DrawWireSphere(new Vector3(climbedRope.X, ropeTargetY, 0f), 0.3f);
+        if (IsClimbing && hasClimbTargetY && climbTargetOf != null)
+            Gizmos.DrawWireSphere(new Vector3(climbTargetOf.X, climbTargetY, 0f), 0.3f);
 
         Gizmos.color = Color.yellow;
 
         switch (relocation)
         {
-            case Relocation.RopeHeight:
-                if (climbedRope != null)
-                    Gizmos.DrawWireSphere(new Vector3(climbedRope.X, relocationTargetY, 0f), 0.35f);
+            case Relocation.ClimbHeight:
+                if (CurrentClimbable != null)
+                    Gizmos.DrawWireSphere(new Vector3(CurrentClimbable.X, relocationTargetY, 0f), 0.35f);
                 break;
 
             case Relocation.GroundSpot:

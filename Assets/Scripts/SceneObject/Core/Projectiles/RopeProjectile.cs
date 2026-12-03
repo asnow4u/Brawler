@@ -1,9 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// A projectile that hangs a rope when it hits the underside of an environment surface. The rope is
-/// anchored at the contact point and reaches down to the next environment surface below, or to the
-/// level bottom kill line when there is none. Any other environment contact removes the projectile.
+/// A projectile that hangs a rope when it hits the underside of an environment surface or passes a
+/// climbable ledge. On an underside the rope is anchored at the contact point; on a ledge it hangs from the
+/// ledge's lip, just outside the wall. The rope reaches down to the next environment surface below, or to
+/// the level bottom kill line when there is none. Any other environment contact removes the projectile.
 /// </summary>
 public class RopeProjectile : Projectile
 {
@@ -15,12 +16,71 @@ public class RopeProjectile : Projectile
     [Range(0f, 90f)]
     [SerializeField] private float anchorNormalTolerance = 20f;
 
+    [Header("Ledge")]
+    [Tooltip("Distance from the projectile's path within which a climbable ledge's collider catches it, in world units.")]
+    [SerializeField] private float ledgeCatchRadius = 0.35f;
+    [Tooltip("Distance outward from the ledge's lip that the rope hangs, in world units.")]
+    [SerializeField] private float ledgeHangOffset = 0.15f;
+
     private const float RaySkin = 0.01f;
 
+    private readonly Collider[] ledgeHits = new Collider[4];
+    private Vector3 lastPosition;
+    private bool caught;
+
+
+    protected override void Awake()
+    {
+        base.Awake();
+
+        lastPosition = transform.position;
+    }
+
+    /// <summary>Hangs a rope from a climbable ledge passed since the last step, then removes the projectile.</summary>
+    protected override void FixedUpdate()
+    {
+        base.FixedUpdate();
+
+        if (caught)
+            return;
+
+        Vector3 position = transform.position;
+
+        if (TryCatchLedge(lastPosition, position, out ClimbableEdge edge))
+        {
+            caught = true;
+            SpawnRope(new Vector3(edge.LipX + edge.OutwardDirection * ledgeHangOffset, edge.LipY, 0f));
+            Destroy(gameObject);
+            return;
+        }
+
+        lastPosition = position;
+    }
+
+    /// <summary>The climbable ledge whose collider lies within the catch radius of the path between two points.</summary>
+    private bool TryCatchLedge(Vector3 from, Vector3 to, out ClimbableEdge edge)
+    {
+        edge = null;
+
+        int count = Physics.OverlapCapsuleNonAlloc(from, to, ledgeCatchRadius, ledgeHits, LayerMask.GetMask("Ledge"), QueryTriggerInteraction.Collide);
+
+        for (int i = 0; i < count; i++)
+        {
+            if (ledgeHits[i].TryGetComponent(out edge))
+                return true;
+        }
+
+        return false;
+    }
 
     protected override void OnEnvironmentContact(Collision collision)
     {
         ContactPoint contact = collision.GetContact(0);
+
+        if (caught)
+            return;
+
+        caught = true;
 
         if (Vector3.Angle(contact.normal, Vector3.down) <= anchorNormalTolerance)
             SpawnRope(contact.point);

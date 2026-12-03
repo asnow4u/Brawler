@@ -9,6 +9,9 @@ public struct NavSegment
     public int ToNode;
     public Vector3 FromPosition;
     public Vector3 ToPosition;
+
+    /// <summary>Route onto, along and off the climbable. Climbable segments.</summary>
+    public NavClimbRoute Route;
 }
 
 
