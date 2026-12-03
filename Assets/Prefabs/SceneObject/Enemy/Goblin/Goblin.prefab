@@ -1913,18 +1913,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SceneObject.AI::GoblinEnemy
   uniqueIDString: 
   objectType: 1
-  homeMode: 1
-  patrol:
-    PatrolPoints: {fileID: 0}
-    DwellDuration: 1.5
-    WaypointTolerance: 0.75
-  engageRadius: 12
-  disengageRadius: 18
-  searchWaitDuration: 1
-  sightBlockingMask:
-    serializedVersion: 2
-    m_Bits: 64
-  debugTarget: {fileID: 0}
+  behaviorData: {fileID: 11400000, guid: 8d3f61a2c4b94e7fa1d05c6e9b2a7f13, type: 2}
   drawAwareness: 0
   inputBufferWindow: 0.2
   throwSpotSearchInterval: 0.5

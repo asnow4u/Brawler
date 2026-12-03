@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b7e2c91d05a4f3e8a6c1d9f27b3e5a0, type: 3}
+  m_Name: Goblin_Archer_BehaviorData
+  m_EditorClassIdentifier: SceneObject.AI::EnemyBehaviorData
+  engageRadius: 16
+  disengageRadius: 18
+  searchWaitDuration: 1
+  sightBlockingMask:
+    serializedVersion: 2
+    m_Bits: 64
+  broadcastRadius: 22
+  alertRearmTime: 2
+  fleeDistance: 10
+  fleeClearDuration: 2
+  fleeRepathInterval: 0.5
+  idleBehavior: 1
+  patrol:
+    DwellDuration: 1.5
+    WaypointTolerance: 0.75

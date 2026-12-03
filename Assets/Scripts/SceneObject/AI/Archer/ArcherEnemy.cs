@@ -11,10 +11,10 @@ using UnityEngine;
 /// fired rope would give one, a ground spot with a clear shot (above the player first), and otherwise
 /// keeping its distance. It shoots from the ground only while its plan is not a rope.
 ///
-/// After each shot it relocates while the attack cooldown runs: on a rope it climbs to another clear shot
-/// height nearby, higher first; on ground above the player it steps to another nearby spot with a clear
-/// shot, away from the player first; otherwise it follows its plan to somewhere at least a set distance
-/// away. Weapon swaps and rope firing still wait for the cooldown.
+/// After each shot it relocates before shooting again: on a rope it climbs to another clear shot height
+/// nearby, higher first; on ground above the player it steps to another nearby spot with a clear shot,
+/// away from the player first; otherwise it follows its plan to somewhere at least a set distance away.
+/// Weapon swaps and rope firing wait for action recovery.
 /// </summary>
 internal class ArcherEnemy : Enemy
 {
@@ -197,7 +197,7 @@ internal class ArcherEnemy : Enemy
         climbedRope = null;
     }
 
-    protected override void OnEngaged(Vector3 playerCenter)
+    protected override void HandleEngaged(Vector3 playerCenter)
     {
         UpdateBowTrajectory();
 
@@ -240,7 +240,7 @@ internal class ArcherEnemy : Enemy
     /// Works toward a clear shot without shooting: on a rope climbs to a clear shot height, otherwise
     /// follows its plan.
     /// </summary>
-    protected override void OnAlerted(Vector3 playerPosition)
+    protected override void HandleAlerted(Vector3 playerPosition)
     {
         UpdateBowTrajectory();
 
@@ -263,8 +263,8 @@ internal class ArcherEnemy : Enemy
         FollowPlan(playerPosition);
     }
 
-    /// <summary>Relocates while the cooldown runs after a shot, otherwise holds still facing the player.</summary>
-    protected override void OnRecovering(Vector3 playerCenter)
+    /// <summary>Relocates while waiting out action recovery, otherwise holds still facing the player.</summary>
+    protected override void HandleRecovering(Vector3 playerCenter)
     {
         UpdateBowTrajectory();
         UpdateShot(playerCenter);
@@ -272,7 +272,7 @@ internal class ArcherEnemy : Enemy
         if (FollowRelocation(playerCenter))
             return;
 
-        base.OnRecovering(playerCenter);
+        base.HandleRecovering(playerCenter);
     }
 
     private void UpdateBowTrajectory()
@@ -308,7 +308,7 @@ internal class ArcherEnemy : Enemy
             shotPressed = false;
     }
 
-    /// <summary>Swaps to the bow when it is not equipped and the cooldown allows. True when the bow is equipped.</summary>
+    /// <summary>Swaps to the bow when it is not equipped and action recovery allows. True when the bow is equipped.</summary>
     private bool EnsureBow()
     {
         if (IsBowEquipped)
@@ -716,7 +716,7 @@ internal class ArcherEnemy : Enemy
 
     /// <summary>
     /// Swaps to the rope gun, walks to the firing spot, steers onto it and fires the rope straight up
-    /// once the cooldown allows. Then waits for the rope to appear.
+    /// once action recovery allows. Then waits for the rope to appear.
     /// </summary>
     private void FollowFireRope()
     {

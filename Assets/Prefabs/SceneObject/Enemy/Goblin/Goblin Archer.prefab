@@ -1882,18 +1882,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SceneObject.AI::ArcherEnemy
   uniqueIDString: 
   objectType: 1
-  homeMode: 1
-  patrol:
-    PatrolPoints: {fileID: 0}
-    DwellDuration: 1.5
-    WaypointTolerance: 0.75
-  engageRadius: 16
-  disengageRadius: 18
-  searchWaitDuration: 1
-  sightBlockingMask:
-    serializedVersion: 2
-    m_Bits: 64
-  debugTarget: {fileID: 0}
+  behaviorData: {fileID: 11400000, guid: e2a94c7b1f6d4a38b5c0d9e1f7a3b624, type: 2}
   drawAwareness: 0
   inputBufferWindow: 0.2
   throwSpotSearchInterval: 0.5

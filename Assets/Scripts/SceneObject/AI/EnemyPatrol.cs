@@ -2,12 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Patrol settings configured on the enemy.</summary>
+/// <summary>Patrol settings configured in the enemy's behavior data.</summary>
 [Serializable]
 internal class PatrolSettings
 {
-    [Tooltip("Object whose children are the waypoints. Found by the name PatrolPoints when empty.")]
-    public Transform PatrolPoints;
     [Tooltip("How long the enemy waits at each waypoint, in seconds.")]
     public float DwellDuration = 1.5f;
     [Tooltip("Distance from a waypoint that counts as reaching it, in world units.")]
@@ -16,10 +14,11 @@ internal class PatrolSettings
 
 
 /// <summary>
-/// Walks a route of waypoints back and forth, dwelling at each one. The disengage radius is measured
-/// from the nearest waypoint. With no usable waypoints, or after ReHome, it holds a single spot.
+/// Walks a route of waypoints back and forth, dwelling at each one. The waypoints are the children of the
+/// enemy's child named PatrolPoints. The disengage radius is measured from the nearest waypoint. With no
+/// usable waypoints, or after ReHome, it holds a single spot.
 /// </summary>
-internal class EnemyPatrol : IEnemyHome
+internal class EnemyPatrol : IEnemyIdleBehavior
 {
     private const string PatrolPointsName = "PatrolPoints";
 
@@ -139,7 +138,7 @@ internal class EnemyPatrol : IEnemyHome
     {
         route.Clear();
 
-        Transform points = settings.PatrolPoints != null ? settings.PatrolPoints : owner.Find(PatrolPointsName);
+        Transform points = owner.Find(PatrolPointsName);
 
         if (points == null)
             return;

@@ -24,7 +24,7 @@ internal class GoblinEnemy : Enemy
 
     #region Behavior
 
-    protected override void OnEngaged(Vector3 playerCenter)
+    protected override void HandleEngaged(Vector3 playerCenter)
     {
         UpdatePlayerAirborneTime();
 

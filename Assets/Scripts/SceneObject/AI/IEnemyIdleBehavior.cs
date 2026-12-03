@@ -1,7 +1,7 @@
 using UnityEngine;
 
-/// <summary>Which home an enemy is built with.</summary>
-public enum EnemyHomeMode
+/// <summary>Which idle behavior an enemy is built with.</summary>
+public enum EnemyIdleBehavior
 {
     /// <summary>No home. Radii are measured from the enemy, and it stops where it is when it disengages.</summary>
     None,
@@ -15,10 +15,10 @@ public enum EnemyHomeMode
 
 
 /// <summary>
-/// Where an enemy belongs. Anchors its disengage radius, tells it where to return to, and drives it
-/// while idle. Owned and built by the enemy.
+/// What an enemy does while idle and where it belongs. Anchors its disengage radius, tells it where to
+/// return to, and drives it while idle. Owned and built by the enemy.
 /// </summary>
-internal interface IEnemyHome
+internal interface IEnemyIdleBehavior
 {
     /// <summary>Records the enemy's starting position.</summary>
     void Initialize(Vector3 spawnPosition);

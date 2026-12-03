@@ -1,10 +1,13 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
 /// <summary>
 /// Input debugger for every SceneObject. Buttons are greyed out when the object has no input surface
 /// or no handler for them. Objects with a debug override run only on debug input while Debug Mode is on.
+/// Fields marked DebugField are drawn after every other field.
 /// </summary>
 [CustomEditor(typeof(SceneObject), true)]
 internal sealed class SceneObjectEditor : Editor
@@ -93,7 +96,7 @@ internal sealed class SceneObjectEditor : Editor
 
     public override void OnInspectorGUI()
     {
-        DrawDefaultInspector();
+        DrawFields();
 
         EditorGUILayout.Space(8);
         EditorGUILayout.LabelField("Input Debugger", EditorStyles.boldLabel);
@@ -123,6 +126,51 @@ internal sealed class SceneObjectEditor : Editor
             EditorGUILayout.HelpBox("This object takes no debug input.", MessageType.Info);
 
         DrawControls();
+    }
+
+    /// <summary>Draws every serialized field, with fields marked DebugField last.</summary>
+    private void DrawFields()
+    {
+        serializedObject.Update();
+
+        List<SerializedProperty> debugProperties = new();
+        SerializedProperty property = serializedObject.GetIterator();
+        bool enterChildren = true;
+
+        while (property.NextVisible(enterChildren))
+        {
+            enterChildren = false;
+
+            if (IsDebugField(property.name))
+            {
+                debugProperties.Add(property.Copy());
+                continue;
+            }
+
+            using (new EditorGUI.DisabledScope(property.propertyPath == "m_Script"))
+                EditorGUILayout.PropertyField(property, true);
+        }
+
+        foreach (SerializedProperty debugProperty in debugProperties)
+            EditorGUILayout.PropertyField(debugProperty, true);
+
+        serializedObject.ApplyModifiedProperties();
+    }
+
+    /// <summary>Whether the target's field with this name, declared on its type or any base type, is marked DebugField.</summary>
+    private bool IsDebugField(string fieldName)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+        for (Type type = target.GetType(); type != null; type = type.BaseType)
+        {
+            FieldInfo field = type.GetField(fieldName, flags);
+
+            if (field != null)
+                return field.IsDefined(typeof(DebugFieldAttribute), true);
+        }
+
+        return false;
     }
 
     private void DrawControls()

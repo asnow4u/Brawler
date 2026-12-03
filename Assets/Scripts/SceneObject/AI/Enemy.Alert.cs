@@ -10,7 +10,9 @@ using UnityEngine;
 /// Broadcasting: alerts every other alertable scene object within the broadcast radius to the player's
 /// position, respecting their leash. Unaffected by the environment.
 ///
-/// Alert reaction: fires AlertedEvent and holds still facing the player for the alert pause. Entering
+/// Alert reaction: started on becoming aware from Idle, Searching or Returning once the enemy has been
+/// unaware for the alert rearm time. Fires AlertedEvent, holds still facing the player for the alert
+/// pause and delays action recovery until the pause ends. Alerts that ignore the leash skip it. Entering
 /// hitstun ends the pause.
 /// </summary>
 internal abstract partial class Enemy
@@ -26,15 +28,18 @@ internal abstract partial class Enemy
     private readonly HashSet<IAlertable> broadcastTargets = new HashSet<IAlertable>();
 
     private float alertPauseEndTime;
+    private float lastAwareTime = float.NegativeInfinity;
 
     public event Action AlertedEvent;
 
     /// <summary>Whether an alert was received within the last physics tick and applies to this enemy.</summary>
     private bool HasActiveAlert =>
         Time.fixedTime - lastAlertTime <= Time.fixedDeltaTime * AlertTickTolerance &&
-        (alertIgnoresLeash || IsWithinOfHome(alertPosition, disengageRadius));
+        (alertIgnoresLeash || IsWithinOfHome(alertPosition, behaviorData.DisengageRadius));
 
     private bool IsAlertPaused => Time.time < alertPauseEndTime;
+
+    private bool IsAlertReactionRearmed => Time.time - lastAwareTime >= behaviorData.AlertRearmTime;
 
 
     private void InitializeAlert()
@@ -53,20 +58,14 @@ internal abstract partial class Enemy
         alertIgnoresLeash |= ignoreLeash;
     }
 
-    /// <summary>What the enemy does each tick while alerted without sight of the player. Moves toward the player's position.</summary>
-    protected virtual void OnAlerted(Vector3 playerPosition)
-    {
-        MoveTo(playerPosition);
-    }
-
     /// <summary>Alerts every other alertable scene object within the broadcast radius to the player's position.</summary>
     private void Broadcast()
     {
-        if (broadcastRadius <= 0f || player == null)
+        if (behaviorData.BroadcastRadius <= 0f || player == null)
             return;
 
         Vector3 playerPosition = player.Bounds.center;
-        int count = Physics.OverlapSphereNonAlloc(Bounds.center, broadcastRadius, broadcastHits, broadcastMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapSphereNonAlloc(Bounds.center, behaviorData.BroadcastRadius, broadcastHits, broadcastMask, QueryTriggerInteraction.Ignore);
 
         broadcastTargets.Clear();
 
@@ -84,10 +83,17 @@ internal abstract partial class Enemy
 
     #region Reaction
 
-    /// <summary>Starts the alert pause and fires AlertedEvent.</summary>
+    /// <summary>Records that the enemy is aware of the player this tick.</summary>
+    private void MarkAware()
+    {
+        lastAwareTime = Time.time;
+    }
+
+    /// <summary>Starts the alert pause, delays action recovery until it ends and fires AlertedEvent.</summary>
     private void StartAlertReaction()
     {
         alertPauseEndTime = Time.time + (cooldownData?.AlertPause?.Roll() ?? 0f);
+        DelayRecoveryUntil(alertPauseEndTime);
         AlertedEvent?.Invoke();
     }
 

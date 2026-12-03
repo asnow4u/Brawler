@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Holds a single spot. The enemy returns to it and stands still while idle.</summary>
-internal class EnemyPost : IEnemyHome
+internal class EnemyPost : IEnemyIdleBehavior
 {
     private readonly Transform owner;
 
